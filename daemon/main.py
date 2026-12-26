@@ -1,9 +1,10 @@
-"""Dex Agent v0.6.2 - fast daemon with plugin hot-reload, sanitizer, approval bypass."""
+"""Dex Agent v0.8.8 - daemon with big token banner, async pool, lazy mega categories."""
 import asyncio
 import inspect
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import websockets
 
@@ -13,7 +14,10 @@ from db import DB
 
 C = config.CONFIG
 DBI = DB()
-G, R, Y, B, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[0m"
+POOL = ThreadPoolExecutor(max_workers=8)
+VERSION = "0.8.8"
+
+G, R, Y, B, CYN, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[96m", "\033[0m"
 
 ARG_ALIASES = {
     "cmd": ["command", "shell", "script"],
@@ -39,16 +43,31 @@ def safe_json(obj):
         return json.dumps({"error": "unserializable"})
 
 
+def big_token_banner(token, tool_count, plugin_count):
+    line = "=" * 68
+    print(f"{CYN}{line}{X}", flush=True)
+    print(f"{G}  DEX AGENT v{VERSION} — LIVE{X}", flush=True)
+    print("", flush=True)
+    print(f"{Y}  TOKEN (copy into deck):{X}", flush=True)
+    print("", flush=True)
+    # giant spaced token with blocks around
+    tok_upper = token.upper()
+    spaced = " ".join(tok_upper)
+    print(f"{Y}  ██  {spaced}  ██{X}", flush=True)
+    print("", flush=True)
+    print(f"  ws://{C.host}:{C.port}   tools={tool_count}   plugins={plugin_count}", flush=True)
+    print(f"{CYN}{line}{X}", flush=True)
+    print("", flush=True)
+
+
 def sanitize_args(fn, args):
     if not isinstance(args, dict):
         return {}
     if "args" in args and isinstance(args["args"], dict) and len(args) <= 2:
         args = args["args"]
-
     sig = inspect.signature(fn)
     valid = set(sig.parameters.keys())
     accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-
     clean = {}
     for k, v in args.items():
         if k in valid:
@@ -66,9 +85,29 @@ def sanitize_args(fn, args):
     return clean
 
 
-@registry.tool("reload_plugins", "Reload plugins from /plugins folder without restarting daemon", {}, category="core")
+@registry.tool("reload_plugins", "Reload plugins from /plugins folder", {}, category="core")
 def reload_plugins():
     return plugins.load_plugins(verbose=False)
+
+
+@registry.tool("list_plugins", "List loaded plugins + errors", {}, category="core")
+def list_plugins():
+    return plugins.list_loaded()
+
+
+@registry.tool("export_actions_json", "Export last N action log rows as JSON", {"limit": "number?"}, category="core")
+def export_actions_json(limit=200):
+    return {"ok": True, "count": int(limit), "actions": DBI.export_last(limit)}
+
+
+@registry.tool("dex_version", "Return Dex Agent version, tool count, plugins count", {}, category="core")
+def dex_version():
+    return {
+        "ok": True,
+        "version": VERSION,
+        "tools": len(registry.list_names()),
+        "plugins": len(plugins.list_loaded().get("loaded", [])),
+    }
 
 
 async def handle(ws):
@@ -87,6 +126,7 @@ async def handle(ws):
                     "type": "tool_result", "id": msg.get("id"), "tool": msg.get("tool"),
                     "ok": False, "error": "bad_token",
                 }))
+                log("BAD TOKEN ✗ — token mismatch", R)
                 continue
 
             if mtype == "ping":
@@ -129,7 +169,6 @@ async def run_tool(ws, msg):
 
     args = sanitize_args(t["fn"], raw_args)
 
-    # Destructive + not approved + not dry-run -> ask YES/NO
     if t["destructive"] and not dry and not approved:
         log(f"-> NEEDS APPROVAL for {name}", Y)
         d = DBI.log(name, args, False, False, error="needs_approval", result={"action": name, "args": args})
@@ -146,7 +185,8 @@ async def run_tool(ws, msg):
     try:
         guard.set_approved(approved)
         try:
-            res = await asyncio.get_event_loop().run_in_executor(None, lambda: t["fn"](**args))
+            loop = asyncio.get_event_loop()
+            res = await loop.run_in_executor(POOL, lambda: t["fn"](**args))
             ok, err = True, None
         finally:
             guard.set_approved(False)
@@ -181,10 +221,10 @@ async def main():
     pl = plugins.load_plugins()
     plugins.start_watcher()
     names = registry.list_names()
-    log(f"tools loaded ({len(names)}): {', '.join(names)}")
+    big_token_banner(C.token, len(names), len(pl.get("loaded", [])))
+    log(f"tools loaded ({len(names)}): {', '.join(names[:60])}{' ...' if len(names) > 60 else ''}")
     if pl.get("loaded"):
         log(f"plugins loaded: {', '.join(pl['loaded'])}", Y)
-    log(f"token: {C.token}", Y)
     log(f"listening on ws://{C.host}:{C.port}")
     log("ready. waiting for extension...")
     async with websockets.serve(handle, C.host, C.port):

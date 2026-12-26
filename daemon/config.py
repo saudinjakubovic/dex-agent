@@ -1,4 +1,4 @@
-"""Dex Agent v0.2.2 - config loader (fresh token every start)."""
+"""Dex Agent v0.8.8 - config loader, fresh token every start."""
 import configparser
 import os
 import secrets
@@ -32,23 +32,16 @@ def _load():
     else:
         for section, vals in DEFAULTS.items():
             cp[section] = vals
-
     for section, vals in DEFAULTS.items():
         if section not in cp:
             cp[section] = {}
         for k, v in vals.items():
             if k not in cp[section]:
                 cp[section][k] = v
-
-    # ALWAYS generate a brand-new token every time daemon starts
     cp["daemon"]["token"] = secrets.token_hex(16)
-    _save(cp)
-    return cp
-
-
-def _save(cp):
     with open(INI_PATH, "w", encoding="utf-8") as f:
         cp.write(f)
+    return cp
 
 
 class Config:
@@ -57,23 +50,16 @@ class Config:
 
     @property
     def host(self): return self._cp["daemon"]["host"]
-
     @property
     def port(self): return int(self._cp["daemon"]["port"])
-
     @property
     def token(self): return self._cp["daemon"]["token"]
-
     @property
-    def db_path(self):
-        return str(Path(os.path.expandvars(self._cp["daemon"]["db_path"])))
-
+    def db_path(self): return str(Path(os.path.expandvars(self._cp["daemon"]["db_path"])))
     @property
     def hardblock(self): return self._cp["guard"].getboolean("hardblock_system")
-
     @property
     def protect_games(self): return self._cp["guard"].getboolean("protect_games")
-
     @property
     def dry_run_default(self): return self._cp["guard"].getboolean("dry_run_destructive")
 
