@@ -1,13 +1,13 @@
 @echo off
-title Dex Agent v0.8.9 - live log
+title Dex Agent v0.9.0 - live log
 cd /d "%~dp0"
 set PYTHONUNBUFFERED=1
 cls
 echo.
 echo  ============================================================
-echo    DEX AGENT v0.8.9  -  LOCAL PC AGENT
-echo    Token is auto-copied to clipboard when daemon starts.
-echo    Keep this window open. Paste token into deck with Ctrl+V.
+echo    DEX AGENT v0.9.0  -  LOCAL PC AGENT
+echo    Token auto-copies to clipboard on start.
+echo    Paste into deck with Ctrl+V, click Start.
 echo  ============================================================
 echo.
 if not exist daemon\main.py (

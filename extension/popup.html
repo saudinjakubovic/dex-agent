@@ -1,9 +1,42 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Dex Agent v0.2</title>
-<style>body{background:#12121a;color:#eee;font-family:monospace;padding:12px;width:240px}
-h3{margin:0 0 8px;color:#2ecc71}p{font-size:12px;color:#9a9ab0;margin:6px 0}</style>
-</head><body>
-<h3>DEX AGENT v0.2</h3>
-<p>Floating Command Deck lives bottom-right on DeepSeek / ChatGPT / Claude / Gemini.</p>
-<p>Start <b>dexagent.bat</b>, paste token in the deck, hit Start.</p>
-</body></html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dex Agent v0.9.0</title>
+<style>
+body{background:#12121a;color:#eee;font-family:monospace;padding:14px;width:280px;margin:0}
+h3{margin:0 0 8px;color:#2ecc71;font-size:14px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e33;margin-right:6px}
+.dot.online{background:#2ecc71;box-shadow:0 0 8px #2ecc71}
+.row{display:flex;gap:6px;margin:6px 0;align-items:center}
+button{background:#2b2b3d;border:1px solid #3a3a50;color:#eee;padding:6px 10px;border-radius:8px;font-size:11px;cursor:pointer;flex:1}
+button.primary{background:#2ecc71;color:#06140c;border-color:#2ecc71;font-weight:700}
+button:hover{background:#3a3a50}
+.small{font-size:10px;color:#8b8b9e;margin-top:8px;line-height:1.5}
+input{flex:1;background:#1a1a24;border:1px solid #2e2e3d;color:#eee;padding:6px;border-radius:6px;font-size:11px}
+</style>
+</head>
+<body>
+<h3><span id="dot" class="dot"></span>DEX AGENT v0.9.0</h3>
+<div class="row">
+  <span id="status" class="small">Checking daemon...</span>
+</div>
+<div class="row">
+  <input id="token" placeholder="paste token from CMD" />
+  <button id="copy" title="Copy token">📋</button>
+</div>
+<div class="row">
+  <button id="save" class="primary">Save token</button>
+</div>
+<div class="row">
+  <button id="reload">🔄 Reload plugins</button>
+</div>
+<div class="row">
+  <button id="openHosts">🌐 Open AI hosts</button>
+</div>
+<div class="small">
+  Run <b>dexagent.bat</b> first. Token is auto-copied to your clipboard on daemon start. Paste here, then click Start in the bottom-right deck on DeepSeek/ChatGPT/Claude/Gemini.
+</div>
+<script src="popup.js"></script>
+</body>
+</html>
