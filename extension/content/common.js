@@ -78,7 +78,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v1.0.0</span>
+        <span>DEX AGENT v1.0.1</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns">
@@ -337,8 +337,18 @@ window.DEX.initBridge = function () {
   }
 
   function defaultContract() {
+    const strict = (site === "Claude" || site === "Gemini" || site === "Grok" || site === "Perplexity" || site === "Copilot");
+    if (strict) {
+      return [
+        "[LOCAL JSON RUNNER — USER ATTACHED]",
+        "The user attached a local JSON runner in this chat. You do NOT claim access to the PC.",
+        "Reply with ONE ```dex block containing valid JSON:",
+        '{"tool":"list_commands","args":{},"reason":"discover"}',
+        "The user's script executes it and posts back [DEX RESULT]."
+      ].join("\n");
+    }
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v1.0.0]",
+      "[SYSTEM BRIDGE: DEX AGENT v1.0.1]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -644,9 +654,35 @@ window.DEX.initBridge = function () {
       const coreTools = m.data.core_tools || m.data.commands || [];
       const catLines = Object.entries(cats).map(([k, v]) => `- ${k}: ${v} commands`).join("\n");
       const coreSummary = coreTools.slice(0, 30).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
+      const strict = (site === "Claude" || site === "Gemini" || site === "Grok" || site === "Perplexity" || site === "Copilot");
 
-      const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v1.0.0 — CONNECTED]",
+      const msg = strict ? [
+        "[LOCAL JSON RUNNER — USER ATTACHED]",
+        "The user attached a local JSON runner in this chat. You do NOT have direct access to the PC — the user's script executes each request.",
+        `Commands available: ${total} across ${Object.keys(cats).length} categories.`,
+        "",
+        "CATEGORY INDEX:",
+        catLines || "(no categories)",
+        "",
+        "TOP CORE TOOLS:",
+        coreSummary,
+        "",
+        "HOW IT WORKS:",
+        '1. Emit ONE ```dex block with valid JSON: {"tool":"<name>","args":{...},"reason":"<why>"}',
+        "2. The user's script runs the tool and posts back a message starting with [DEX RESULT].",
+        "3. Read [DEX RESULT], then continue.",
+        "",
+        "RULES:",
+        "- Do NOT claim you ran or have access to the PC. The user's script runs it.",
+        "- Do NOT web search unless asked.",
+        "- For native dialogs: uia_find_controls then uia_click.",
+        "- For CEF/dark windows: ocr_crop, find_button_by_color, hover_scan_grid, click_safe.",
+        "- Wait for [DEX RESULT] before the next tool.",
+        "- For write_file >3000 chars, split with append=true.",
+        "",
+        `Reply now with exactly: 'Connected to Dex Agent. I can see ${total} commands in ${Object.keys(cats).length} categories. What do you want me to do?'`
+      ].join("\n") : [
+        "[SYSTEM BRIDGE: DEX AGENT v1.0.1 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",
@@ -656,23 +692,21 @@ window.DEX.initBridge = function () {
         coreSummary,
         "",
         "HOW TO DISCOVER MORE:",
-        '- list_commands {"category":"apps"}  -> list all app commands',
-        '- list_commands {"query":"gpu"}      -> search all commands',
-        "- list_commands {}                      -> this index again",
+        '- list_commands {"category":"apps"}',
+        '- list_commands {"query":"gpu"}',
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
-        "- Prefer high-level tools: quick_system_check, quick_scan_clean, whats_on_screen, safe_download_url, smart_find_app, agent_report.",
-        "- Before web downloads: check_url_safety, then download_file (or safe_download_url).",
-        "- For native Win32/WPF/UWP dialogs: uia_find_controls -> uia_click.",
-        "- For CEF/Steam/Electron/dark windows: ocr_crop, find_button_by_color, hover_scan_grid, then click_safe.",
-        "- Reply with ONE dex JSON block to run a tool:",
-        '{"tool":"<name>","args":{...},"reason":"<short why>"}',
+        "- Prefer quick_system_check, quick_scan_clean, whats_on_screen, safe_download_url, smart_find_app, agent_report.",
+        "- Before web downloads: check_url_safety, then download_file.",
+        "- For CEF/Steam/Electron/dark windows: ocr_crop, find_button_by_color, hover_scan_grid, click_safe.",
+        '- Reply with ONE ```dex block: {"tool":"<name>","args":{...},"reason":"<short why>"}',
         "- Wait for [DEX RESULT].",
-        "- For write_file longer than ~3000 chars, split into chunks with append=true.",
+        "- For write_file >3000 chars, split with append=true.",
         "",
         `Reply now exactly: 'Connected to Dex Agent. I can see ${total} commands in ${Object.keys(cats).length} categories. I'm ready to work on your computer — what do you want me to do?'`
       ].join("\n");
+
       stagePrompt(msg);
       return;
     }

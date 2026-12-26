@@ -1,11 +1,11 @@
 @echo off
-title Dex Agent v1.0.0 - live log
+title Dex Agent v1.0.1 - live log
 cd /d "%~dp0"
 set PYTHONUNBUFFERED=1
 cls
 echo.
 echo  ============================================================
-echo    DEX AGENT v1.0.0  -  RELEASE
+echo    DEX AGENT v1.0.1  -  RELEASE
 echo    Token auto-copies to clipboard on start.
 echo    Paste into deck with Ctrl+V, click Start.
 echo  ============================================================
