@@ -62,7 +62,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.7.0</span>
+        <span>DEX AGENT v0.7.2.2</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -259,7 +259,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.7]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.7.2]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -278,7 +278,7 @@ window.DEX.initBridge = function () {
         pendingEl.style.display = "none";
         sendBtn.style.background = "#3b3b52"; sendBtn.style.color = "#ffb86c";
         addFeed(ok ? "📨 auto-sent" : "auto-send failed — press 📨", ok ? "dex-feed-ok" : "dex-feed-err");
-      }, 200);
+      }, 300);
       return;
     }
     pendingEl.style.display = "block";
@@ -333,7 +333,7 @@ window.DEX.initBridge = function () {
       tool: payload.tool, args: payload.args || {},
     }));
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
+    busyTimer = setTimeout(() => { busy = false; addFeed("daemon silent 12s — reset", "dex-feed-err"); if (toolQueue.length > 0) drainQueue(); }, 12000);
   });
 
   alwaysBtn.addEventListener("click", () => {
@@ -349,7 +349,7 @@ window.DEX.initBridge = function () {
       tool: payload.tool, args: payload.args || {},
     }));
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
+    busyTimer = setTimeout(() => { busy = false; addFeed("daemon silent 12s — reset", "dex-feed-err"); if (toolQueue.length > 0) drainQueue(); }, 12000);
   });
 
   noBtn.addEventListener("click", () => {
@@ -422,7 +422,7 @@ window.DEX.initBridge = function () {
 
     ws.send(JSON.stringify(payload));
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
+    busyTimer = setTimeout(() => { busy = false; addFeed("daemon silent 12s — reset", "dex-feed-err"); if (toolQueue.length > 0) drainQueue(); }, 12000);
   }
 
   function onResult(m) {
@@ -474,7 +474,7 @@ window.DEX.initBridge = function () {
       const cmds = m.data.commands || [];
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.7 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.7.2 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
         summary,
         "",
@@ -497,24 +497,68 @@ window.DEX.initBridge = function () {
     stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nContinue with Dex tools only. Do NOT web search.`);
   }
 
-  new MutationObserver(() => {
+
+  function parseDexJson(raw) {
+    let s = (raw || "").trim();
+    s = s.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
+    if (!s.startsWith("{")) return null;
+    try { return JSON.parse(s); } catch (e) {}
+    try { return JSON.parse(s.replace(/\r?\n/g, "\\n")); } catch (e) {}
+    try {
+      const fixed = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\r?\n/g, "\\n");
+      return JSON.parse(fixed);
+    } catch (e) {}
+    return null;
+  }
+
+  const scannedEls = new WeakSet();
+  let debounceTimer = null;
+
+  function isStreaming() {
+    return !!(
+      document.querySelector('button[data-testid="stop-button"]') ||
+      document.querySelector('button[aria-label*="Stop"]') ||
+      document.querySelector('div[role="button"][aria-label*="Stop"]')
+    );
+  }
+
+  function scanBlocks() {
     if (!agentMode || !ws || ws.readyState !== 1) return;
     if (!getTok()) return;
+    if (isStreaming()) return;
 
+    let processed = 0;
     for (const el of document.querySelectorAll("pre code, pre, code")) {
+      if (processed >= 20) break;
+      if (scannedEls.has(el)) continue;
       const txt = (el.innerText || el.textContent || "").trim();
-      if (!txt || !txt.includes('"tool"') || txt.length > 500) continue;
-      const clean = txt.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
-      try {
-        const obj = JSON.parse(clean);
-        if (obj && obj.tool) {
-          const h = hash(clean);
-          if (sent.has(h)) continue;
-          sent.add(h);
-          toolQueue.push(obj);
+      if (!txt || !txt.includes('"tool"')) { scannedEls.add(el); continue; }
+      scannedEls.add(el);
+      processed += 1;
+
+      const obj = parseDexJson(txt);
+      if (obj && obj.tool) {
+        const key = hash(JSON.stringify(obj));
+        if (sent.has(key)) continue;
+        sent.add(key);
+        toolQueue.push(obj);
+      } else if (txt.startsWith("{") && txt.length < 80000) {
+        const badKey = hash(txt);
+        if (!sent.has(badKey)) {
+          sent.add(badKey);
+          addFeed("⚠ malformed dex JSON — asking AI to resend", "dex-feed-err");
+          stagePrompt('[DEX RESULT] {"ok":false,"error":"bad_json","message":"Your last dex block was invalid JSON (long script). Resend valid single-line JSON with escaped quotes/newlines."}');
         }
-      } catch (e) {}
+      }
     }
     drainQueue();
+  }
+
+  function scheduleScan() {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(scanBlocks, 250);
+  }
+
+  new MutationObserver(scheduleScan)
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 };
