@@ -1,4 +1,4 @@
-# Dex Agent v0.7.0
+# Dex Agent v0.8.0 — Mega Command Engine
 
 > **Dex Agent doesn't think. It does.**
 
@@ -6,58 +6,66 @@ Dex Agent is the open-source body for the AI you already use. It plugs into Deep
 
 You talk. It does. You watch.
 
-## Proof it works
+## What is new in v0.8.0
 
-### 1. Fixed GTA San Andreas crash in 2 minutes
-- GTA SA was crashing on launch (0xc0000005 access violation).
-- Told DeepSeek: "check everything and fix it."
-- Dex Agent inspected running processes, found conflicting GTA SA WidescreenFix.asi / vorbisFile.dll, disabled it, relaunched gta_sa.exe, verified WorkingSet64 39.5 MB, MainWindowHandle 7210236, Responding true.
-- GTA San Andreas window came up clean.
+- 3,000+ commands dynamically generated across categories (files, apps, settings, PowerShell Get/Test, services, registry, tasks, power, network, helpers, media, dev)
+- Category-indexed list_commands:
+  - list_commands {} -> category counts + top 40 core tools
+  - list_commands {"category":"apps"} -> every app tool
+  - list_commands {"query":"gpu"} -> fuzzy search across all commands
+- Full PC control surface: open/kill apps, every Windows Settings page, registry HKCU read/write, service start/stop, scheduled tasks, Wi-Fi/firewall/proxy, power actions, files by extension, PowerShell Get/Test, git/npm/pip/docker, crypto/text/math helpers.
+- Guard intact: C:\Windows, System32, ProgramData, HKLM/HKCR, format, diskpart, reg delete HKLM are hardblocked. Destructive tools pop YES / ALWAYS / NO.
+- Auto-loop, multi-block queue, big-script chunking, debounced non-freezing observer, 12s watchdog, ALWAYS approval in chat.
 
-### 2. Chained real PC actions
-- "launch steam then search outlast in it" -> launch_app + open_url("steam://openurl/...") -> opened Outlast store page.
-- "what's eating my RAM?" -> grouped list_processes -> VS Code x7 (~1.7 GB), Brave, MemCompression, Defender.
-- "kill steam" -> kill_process / kill_process_tree.
+## Categories
 
-### 3. Safe web download (v0.7.0)
-- web_search -> check_url_safety (HTTPS, TLD, DNS, HEAD) -> download_file (quarantine + SHA-256 + Windows Defender MpCmdRun.exe scan + dangerous ext check).
+- core: ping, list_commands, reload_plugins
+- fs/files: read/write/delete/hash by extension, zip, find, recent
+- clean: scan_junk, clean_junk, broken shortcuts, recycle bin
+- apps: open/kill 75+ apps, launch games, Steam, list apps
+- settings: every ms-settings page (display, network, update, privacy, ...)
+- ps: auto-wrapped PowerShell Get-* / Test-* cmdlets
+- services: status/start/stop for common Windows services
+- registry: HKCU-safe read/write (system hives hard-blocked)
+- tasks: list/run/disable scheduled tasks
+- power: shutdown, restart, sleep, hibernate, lock, logoff
+- net: wifi, firewall, proxy, netstat, arp, dns, traceroute, speedtest
+- sys: hardware, monitors, drives, uptime, updates, event logs
+- helpers: base64, url, uuid, password, hash, json, csv, math, date
+- dev: git, npm, pip, docker, run py/node, vscode, vercel
+- web: web_search, check_url_safety, Defender-scanned download_file
+- ui: mouse, keys, type_text, wallpaper, screen resolution
 
-## 60+ built-in tools
+## How it works
 
-Core: ping, list_commands, reload_plugins
+1. Open DeepSeek / ChatGPT / Claude / Gemini.
+2. Run dexagent.bat -> CMD opens with live log, fresh token every start.
+3. Paste token into the floating DEX AGENT v0.8.0 deck -> hit Start.
+4. Extension auto-calls list_commands {} -> AI sees the category index + top core tools -> replies Connected to Dex Agent.
+5. You talk: open steam then search outlast, what's eating my RAM, fix GTA San Andreas crash, find RZL trainer and scan it.
 
-Files: read_file, write_file, list_dir, stat_path, delete_folder, find_file, zip_folder, unzip_file, file_hash, recent_files
+## Safety
 
-Cleanup: scan_junk, clean_junk, find_broken_shortcuts, disk_report, list_large_files, recycle_bin_size, empty_recycle_bin
+- System paths & dangerous verbs: hardblocked forever (no prompt, no override).
+- Program Files & games: read/launch only.
+- Everything else destructive: YES / ALWAYS (this chat) / NO card in the deck.
+- Every call logged live in CMD + SQLite (~/.dex/actions.db).
 
-Apps & games: find_app, launch_app, launch_steam_game, open_url, open_folder, list_apps, uninstall_app
-
-System: system_info, list_processes, kill_process, kill_process_tree, list_startup, add_startup, remove_startup, battery_status, network_info, list_services, restart_service, wifi_info, disk_health, list_env_vars, list_windows, focus_window, lock_pc, sleep_pc, port_check, ping_host, public_ip, dns_flush
-
-Media: screenshot, clipboard_get, clipboard_set, notify, media_control, set_volume, mute_toggle
-
-Dev: run_shell (guarded), open_in_vscode, git_status, git_commit, git_push, deploy_vercel
-
-Web: web_search, check_url_safety, download_file
-
-Plugins: drop any .py with @tool in /plugins/ -> hot-loads live.
-
-## Safety - hardblock + YES / ALWAYS / NO
-
-- System files (C:\Windows, System32, ProgramData, Boot, Recovery, Registry HKLM/HKCR, format, diskpart, reg delete HKLM) -> ALWAYS hard-blocked. Never asks. Never runs.
-- Program Files -> read/launch only.
-- Games (Steam/Epic/GOG/whitelists) -> launch/read OK, never delete/modify.
-- Everything else -> deck approval card: YES / ALWAYS (this chat) / NO.
-
-## Install (Windows 10/11)
+## Install
 
     git clone https://github.com/saudinjakubovic/dex-agent.git
     cd dex-agent
     pip install -r daemon\requirements.txt
     dexagent.bat
 
-Load extension/ unpacked in chrome://extensions, open DeepSeek / ChatGPT / Claude / Gemini, paste token from CMD, hit Start.
+Load extension/ unpacked in chrome://extensions, open your AI chat, paste token, hit Start.
+
+## Plugins
+
+Drop any .py with @tool into /plugins/ - hot-loaded live by the watcher, reload_plugins tool or reload button in the deck.
 
 ## License
 
 MIT. Read the guard. Audit the log. Own your machine.
+
+> **Dex Agent doesn't think. It does.**

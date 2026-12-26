@@ -78,7 +78,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.7.3</span>
+        <span>DEX AGENT v0.8.0</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -275,7 +275,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.7.3]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.8.0]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -499,26 +499,41 @@ window.DEX.initBridge = function () {
       return;
     }
 
-    if (m.tool === "list_commands" && m.data && m.data.count) {
-      const cmds = m.data.commands || [];
-      const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
+    if (m.tool === "list_commands" && m.data) {
+      const total = m.data.total_commands || (m.data.count || 0);
+      const cats = m.data.categories || {};
+      const coreTools = m.data.core_tools || m.data.commands || [];
+      const catLines = Object.entries(cats).map(([k, v]) => `- ${k}: ${v} commands`).join("\n");
+      const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
+
+      addFeed(`✓ ${total} commands in ${Object.keys(cats).length} categories loaded (~${est} tok)`, "dex-feed-ok");
+
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.7.3 — CONNECTED]",
-        `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
-        summary,
+        "[SYSTEM BRIDGE: DEX AGENT v0.8.0 — CONNECTED]",
+        `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
+        "",
+        "CATEGORY INDEX:",
+        catLines || "(no categories)",
+        "",
+        "TOP CORE TOOLS:",
+        coreSummary,
+        "",
+        "HOW TO DISCOVER MORE:",
+        "- list_commands {\"category\":\"apps\"}  -> list all app commands",
+        "- list_commands {\"query\":\"gpu\"}      -> search all 3000+ commands",
+        "- list_commands {}                      -> this index again",
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
-        "- Before downloading anything from the web, call check_url_safety, then download_file (it quarantines + hashes + runs Windows Defender).",
-        "- Do NOT web search unless asked.",
-        "- Reply with ONE ```dex block to run a tool:",
-        "```dex",
-        '{"tool":"<name>","args":{...},"reason":"<short why>"}',
-        "```",
+        "- Before web downloads: check_url_safety, then download_file.",
+        "- Reply with ONE dex JSON block to run a tool:",
         "- Wait for [DEX RESULT]. Max 15 calls per request.",
+        "- For write_file longer than ~3000 chars, split into chunks with append=true.",
         "",
-        `Reply now exactly: 'Connected to Dex Agent. I can see ${cmds.length} commands. I'm ready to work on your computer — what do you want me to do?'`
+        `Reply now exactly: 'Connected to Dex Agent. I can see ${total} commands in ${Object.keys(cats).length} categories. I'm ready to work on your computer — what do you want me to do?'`
       ].join("\n");
+
+      refresh();
       stagePrompt(msg);
       return;
     }

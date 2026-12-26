@@ -1,4 +1,4 @@
-"""Dex Agent v0.7.3 - fixed web_search (DDG API + Lite + Bing), URL safety, Defender download."""
+"""Dex Agent v0.7.4 - improved web_search (DDG Lite + Brave + Startpage + Bing) with snippet extraction and junk filter."""
 import hashlib
 import os
 import re
@@ -28,10 +28,6 @@ HEADERS = {
 }
 
 
-def _is_ip(host):
-    return bool(re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host or ""))
-
-
 def _clean(s):
     return re.sub(r"<[^>]+>", "", s or "").replace("&amp;", "&").replace("&#x27;", "'").replace("&quot;", '"').strip()
 
@@ -45,39 +41,64 @@ def _unwrap_ddg(href):
     return href
 
 
-def _search_ddg_api(query, limit):
-    r = requests.get(
-        "https://api.duckduckgo.com/",
-        params={"q": query, "format": "json", "no_html": "1", "skip_disambig": "1"},
-        headers=HEADERS, timeout=15,
-    )
-    data = r.json()
-    out = []
-    if data.get("AbstractText") and data.get("AbstractURL"):
-        out.append({"title": data.get("Heading", query), "url": data["AbstractURL"], "snippet": data["AbstractText"][:200]})
-    for topic in data.get("RelatedTopics", []):
-        if "FirstURL" in topic and topic.get("Text"):
-            out.append({"title": topic["Text"][:80], "url": topic["FirstURL"], "snippet": topic["Text"][:200]})
-            if len(out) >= limit:
-                break
-        elif "Topics" in topic:
-            for sub in topic["Topics"]:
-                if "FirstURL" in sub and sub.get("Text"):
-                    out.append({"title": sub["Text"][:80], "url": sub["FirstURL"], "snippet": sub["Text"][:200]})
-                    if len(out) >= limit:
-                        break
-    return out
+def _junk(url):
+    u = url.lower()
+    bad_hosts = ("youtube.com/", "youtu.be/", "facebook.com/", "twitter.com/", "instagram.com/",
+                 "bing.com/", "duckduckgo.com/", "google.com/search", "pinterest.com/")
+    if any(b in u for b in bad_hosts):
+        # keep youtube search pages? no, drop homepages but keep direct videos
+        if u.endswith(("youtube.com/", "youtube.com", "bing.com/", "duckduckgo.com/")):
+            return True
+    p = urlparse(u)
+    if not p.path or p.path == "/":
+        return True
+    return False
 
 
 def _search_ddg_lite(query, limit):
     r = requests.post("https://lite.duckduckgo.com/lite/", data={"q": query}, headers=HEADERS, timeout=15)
     html = r.text
     out = []
-    for m in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
+    # result links + following snippet cells
+    rows = re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S | re.I)
+    for row in rows:
+        m = re.search(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', row, re.S | re.I)
+        if not m:
+            continue
         href = _unwrap_ddg(m.group(1))
         title = _clean(m.group(2))
-        if href.startswith("http") and title and "duckduckgo.com" not in href:
-            out.append({"title": title, "url": href, "snippet": ""})
+        snip_m = re.search(r'class="result-snippet"[^>]*>(.*?)</td>', row, re.S | re.I)
+        snippet = _clean(snip_m.group(1)) if snip_m else ""
+        if href.startswith("http") and title and not _junk(href):
+            out.append({"title": title, "url": href, "snippet": snippet[:200], "engine": "ddg-lite"})
+            if len(out) >= limit:
+                break
+    return out
+
+
+def _search_brave(query, limit):
+    r = requests.get(f"https://search.brave.com/search?q={quote_plus(query)}", headers=HEADERS, timeout=15)
+    html = r.text
+    out = []
+    for m in re.finditer(r'<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
+        href = m.group(1)
+        title = _clean(m.group(2))
+        if title and not _junk(href):
+            out.append({"title": title, "url": href, "snippet": "", "engine": "brave"})
+            if len(out) >= limit:
+                break
+    return out
+
+
+def _search_startpage(query, limit):
+    r = requests.get(f"https://www.startpage.com/sp/search?query={quote_plus(query)}", headers=HEADERS, timeout=15)
+    html = r.text
+    out = []
+    for m in re.finditer(r'<a[^>]+href="(https?://[^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
+        href = m.group(1)
+        title = _clean(m.group(2))
+        if title and not _junk(href):
+            out.append({"title": title, "url": href, "snippet": "", "engine": "startpage"})
             if len(out) >= limit:
                 break
     return out
@@ -90,21 +111,21 @@ def _search_bing(query, limit):
     for m in re.finditer(r'<h2[^>]*><a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
         href = m.group(1)
         title = _clean(m.group(2))
-        if href.startswith("http"):
-            out.append({"title": title, "url": href, "snippet": ""})
+        if href.startswith("http") and title and not _junk(href):
+            out.append({"title": title, "url": href, "snippet": "", "engine": "bing"})
             if len(out) >= limit:
                 break
     return out
 
 
-@tool("web_search", "Search the web reliably (DDG API -> DDG Lite -> Bing)", {"query": "string", "limit": "number?"}, category="web")
+@tool("web_search", "Search the web (DDG Lite + Brave + Startpage + Bing) with snippet extraction and junk filter", {"query": "string", "limit": "number?"}, category="web")
 def web_search(query, limit=6):
     q = (query or "").strip()
     if not q:
         return {"ok": False, "error": "empty query"}
     limit = int(limit or 6)
     errors = []
-    for name, fn in (("ddg-api", _search_ddg_api), ("ddg-lite", _search_ddg_lite), ("bing", _search_bing)):
+    for name, fn in (("ddg-lite", _search_ddg_lite), ("brave", _search_brave), ("startpage", _search_startpage), ("bing", _search_bing)):
         try:
             res = fn(q, limit)
             if res:
@@ -126,10 +147,9 @@ def check_url_safety(url):
     flags = []
     if parsed.scheme != "https": flags.append("not_https")
     if not host: return {"ok": False, "safe": False, "error": "no host"}
-    if _is_ip(host): flags.append("ip_literal_url")
+    if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host or ""): flags.append("ip_literal_url")
     if any(host.endswith(t) for t in SUSPICIOUS_TLDS): flags.append("suspicious_tld")
     if host.startswith("xn--") or ".xn--" in host: flags.append("punycode_domain")
-    if len(host) > 60 or host.count("-") > 4: flags.append("weird_domain_name")
     ip = None
     try: ip = socket.gethostbyname(host)
     except Exception: flags.append("dns_failed")
