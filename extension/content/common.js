@@ -1,4 +1,4 @@
-// Dex Agent v0.2.8 - full common.js (ProseMirror paste fix + working Send to Chat)
+// Dex Agent v0.4.0 - floating Command Deck + auto-send loop + YES/NO approval
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -13,9 +13,9 @@ const META = {
   battery_status:["🔋","sys",30], network_info:["🌐","sys",60], screenshot:["📸","sys",40],
   clipboard_get:["📋","sys",30], clipboard_set:["📋","sys",30], notify:["🔔","sys",20],
   kill_process:["⛔","sys",30],
-  launch_app:["🚀","apps",30], launch_steam_game:["🎮","apps",30], open_url:["🌐","apps",20],
-  open_folder:["📂","apps",20], list_apps:["📦","apps",100], uninstall_app:["🗑️","apps",40],
-  media_control:["🎵","media",20],
+  find_app:["🔎","apps",40], launch_app:["🚀","apps",30], launch_steam_game:["🎮","apps",30],
+  open_url:["🌐","apps",20], open_folder:["📂","apps",20], list_apps:["📦","apps",100],
+  uninstall_app:["🗑️","apps",40], media_control:["🎵","media",20],
   open_in_vscode:["🧩","dev",20], git_status:["🌿","dev",60], git_commit:["✅","dev",50],
   git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80],
 };
@@ -33,10 +33,13 @@ window.DEX.initBridge = function () {
 
   let ws = null;
   let agentMode = false;
+  let autoSend = true;
   let busy = false;
   let callsThisTurn = 0;
   let busyTimer = null;
   let lastCommandPrompt = "";
+  let lastToolPayload = null;
+  let pendingApproval = null;
   const sent = new Set();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
@@ -59,10 +62,20 @@ window.DEX.initBridge = function () {
       <div id="dex-hint" style="font-size:10px;color:#8b8b9e;">Run dexagent.bat to start daemon</div>
 
       <div class="dex-row">
+        <button id="dex-auto" class="dex-btn" style="flex:1;background:#1f3a2c;border-color:#2ecc71;color:#2ecc71;">Auto-loop: ON</button>
         <button id="dex-send" class="dex-btn" style="flex:1;background:#3b3b52;border-color:#ffb86c;color:#ffb86c;">📨 Send to Chat</button>
         <button id="dex-copy" class="dex-btn" title="Copy prompt">📋</button>
       </div>
       <div id="dex-pending" style="font-size:10px;color:#ffb86c;display:none;">Pending message ready — press Send to Chat</div>
+
+      <div id="dex-approval" style="display:none;border:1px solid #ffb86c;background:#241a0e;padding:8px;border-radius:8px;font-size:11px;color:#ffd7a1;">
+        <div id="dex-approval-reason" style="margin-bottom:6px;"></div>
+        <code id="dex-approval-cmd" style="display:block;background:#111;padding:4px;border-radius:4px;color:#9f9;word-break:break-all;margin-bottom:6px;"></code>
+        <div style="display:flex;gap:6px;">
+          <button id="dex-approve-yes" class="dex-btn" style="flex:1;background:#2ecc71;color:#06140c;border-color:#2ecc71;">✔ YES</button>
+          <button id="dex-approve-no" class="dex-btn" style="flex:1;background:#e74c3c;color:#fff;border-color:#e74c3c;">✘ NO</button>
+        </div>
+      </div>
 
       <div class="dex-stats">
         <div class="dex-stat"><b id="dex-s-cmds">0</b><span>commands</span></div>
@@ -83,9 +96,15 @@ window.DEX.initBridge = function () {
   const dot = document.getElementById("dex-dot");
   const tokIn = document.getElementById("dex-token");
   const btn = document.getElementById("dex-start");
+  const autoBtn = document.getElementById("dex-auto");
   const sendBtn = document.getElementById("dex-send");
   const copyBtn = document.getElementById("dex-copy");
   const pendingEl = document.getElementById("dex-pending");
+  const approvalBox = document.getElementById("dex-approval");
+  const approvalReason = document.getElementById("dex-approval-reason");
+  const approvalCmd = document.getElementById("dex-approval-cmd");
+  const yesBtn = document.getElementById("dex-approve-yes");
+  const noBtn = document.getElementById("dex-approve-no");
   const hint = document.getElementById("dex-hint");
   const feed = document.getElementById("dex-feed");
 
@@ -210,9 +229,7 @@ window.DEX.initBridge = function () {
       return true;
     }
 
-    // ProseMirror / contenteditable — simulate real paste
     el.focus();
-
     const range = document.createRange();
     range.selectNodeContents(el);
     const sel = window.getSelection();
@@ -273,7 +290,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.2]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.4]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -286,12 +303,33 @@ window.DEX.initBridge = function () {
   function stagePrompt(text) {
     lastCommandPrompt = text;
     putIntoBox(text);
+
+    if (autoSend) {
+      setTimeout(() => {
+        const ok = clickPageSend();
+        pendingEl.style.display = "none";
+        sendBtn.style.background = "#3b3b52";
+        sendBtn.style.color = "#ffb86c";
+        addFeed(ok ? "📨 auto-sent to chat" : "auto-send failed — press 📨", ok ? "dex-feed-ok" : "dex-feed-err");
+      }, 450);
+      return;
+    }
+
     pendingEl.style.display = "block";
     pendingEl.textContent = "Pending message ready — press 📨 Send to Chat";
     sendBtn.style.background = "#ffb86c";
     sendBtn.style.color = "#1a1a24";
     addFeed("📝 prompt placed in chat box — click 📨 Send to Chat", "dex-feed-dry");
   }
+
+  autoBtn.addEventListener("click", () => {
+    autoSend = !autoSend;
+    autoBtn.textContent = autoSend ? "Auto-loop: ON" : "Auto-loop: OFF";
+    autoBtn.style.background = autoSend ? "#1f3a2c" : "#3b2a1f";
+    autoBtn.style.borderColor = autoSend ? "#2ecc71" : "#ffb86c";
+    autoBtn.style.color = autoSend ? "#2ecc71" : "#ffb86c";
+    addFeed(autoSend ? "Auto-loop ON" : "Auto-loop OFF (manual Send)", "dex-feed-ok");
+  });
 
   sendBtn.addEventListener("click", () => {
     let text = lastCommandPrompt || defaultContract();
@@ -309,6 +347,37 @@ window.DEX.initBridge = function () {
   copyBtn.addEventListener("click", () => {
     const text = lastCommandPrompt || defaultContract();
     navigator.clipboard.writeText(text).then(() => addFeed("copied prompt", "dex-feed-ok"));
+  });
+
+  yesBtn.addEventListener("click", () => {
+    if (!pendingApproval) return;
+    const m = pendingApproval;
+    pendingApproval = null;
+    approvalBox.style.display = "none";
+    busy = true;
+    addFeed("✔ approved by user — running...", "dex-feed-ok");
+
+    const payload = lastToolPayload || { tool: m.tool, args: {} };
+    ws.send(JSON.stringify({
+      type: "approve",
+      id: String(Date.now()),
+      token: getTok(),
+      tool: payload.tool,
+      args: payload.args || {},
+    }));
+
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => {
+      busy = false;
+      addFeed("timeout waiting result", "dex-feed-err");
+    }, 30000);
+  });
+
+  noBtn.addEventListener("click", () => {
+    pendingApproval = null;
+    approvalBox.style.display = "none";
+    addFeed("✘ denied by user", "dex-feed-err");
+    stagePrompt(`[DEX RESULT] {"ok":false,"error":"user_denied","message":"User clicked NO on approval"}\nDo NOT retry this command. Ask the user what to do next.`);
   });
 
   btn.addEventListener("click", () => {
@@ -383,6 +452,8 @@ window.DEX.initBridge = function () {
       return;
     }
 
+    lastToolPayload = { tool: obj.tool, args: obj.args || {} };
+
     ws.send(JSON.stringify({
       type: "tool_call",
       id: String(Date.now()),
@@ -408,11 +479,22 @@ window.DEX.initBridge = function () {
     stats.tokens += est;
     stats.cmds += 1;
 
-    if (!m.ok) {
-      stats.blocked += 1;
-      addFeed(`✗ ${m.error || "blocked"}`, "dex-feed-err");
+    if (m.needs_approval) {
+      addFeed(`⚠ approval needed: ${m.reason || "allow?"}`, "dex-feed-dry");
+      approvalBox.style.display = "block";
+      approvalReason.textContent = m.reason || "Allow this command?";
+      approvalCmd.textContent = m.cmd || "";
+      pendingApproval = m;
       refresh();
-      stagePrompt(defaultContract());
+      return;
+    }
+
+    const dataOk = !(m.data && m.data.ok === false);
+    if (!m.ok || !dataOk) {
+      stats.blocked += 1;
+      addFeed(`✗ ${m.error || (m.data && m.data.error) || "blocked"}`, "dex-feed-err");
+      refresh();
+      stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nIf the command failed or was blocked, fix args or use launch_app / open_folder instead of run_shell. Do NOT web search.`);
       return;
     }
 
@@ -422,7 +504,7 @@ window.DEX.initBridge = function () {
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.2 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.4 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
         summary,
         "",

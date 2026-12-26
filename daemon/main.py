@@ -1,47 +1,178 @@
-import asyncio, json, sys, time
+"""Dex Agent v0.5.0 - daemon entry point with arg sanitizer + approval support."""
+import asyncio
+import inspect
+import json
+import sys
+import time
 from pathlib import Path
 import websockets
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config, guard, registry
 from db import DB
-C = config.CONFIG; DBI = DB()
-G,R,Y,B,X = "\033[92m","\033[91m","\033[93m","\033[96m","\033[0m"
-def log(m, c=""): print(f"{c}[DEX]{X} {m}", flush=True)
+
+C = config.CONFIG
+DBI = DB()
+G, R, Y, B, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[0m"
+
+ARG_ALIASES = {
+    "cmd": ["command", "shell", "script"],
+    "command": ["cmd", "shell", "script"],
+    "name": ["app", "query", "title", "process", "game"],
+    "path": ["folder", "file", "dir", "root", "target"],
+    "root": ["path", "dir"],
+    "pattern": ["query", "name", "search", "glob"],
+    "text": ["content", "value"],
+    "content": ["text", "value"],
+    "appid_or_name": ["name", "appid", "game", "query"],
+}
+
+
+def log(m, c=""):
+    print(f"{c}[DEX]{X} {m}", flush=True)
+
+
+def safe_json(obj):
+    try:
+        return json.dumps(obj, default=str)
+    except Exception:
+        return json.dumps({"error": "unserializable"})
+
+
+def sanitize_args(fn, args):
+    if not isinstance(args, dict):
+        return {}
+    if "args" in args and isinstance(args["args"], dict) and len(args) <= 2:
+        args = args["args"]
+
+    sig = inspect.signature(fn)
+    valid = set(sig.parameters.keys())
+    accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
+    clean = {}
+    for k, v in args.items():
+        if k in valid:
+            clean[k] = v
+
+    for target, aliases in ARG_ALIASES.items():
+        if target in valid and target not in clean:
+            for a in aliases:
+                if a in args and args[a] is not None:
+                    clean[target] = args[a]
+                    break
+
+    if accepts_kwargs:
+        for k, v in args.items():
+            if k not in clean:
+                clean[k] = v
+
+    return clean
+
+
 async def handle(ws):
     log(f"client connected: {ws.remote_address}", G)
     try:
         async for raw in ws:
-            try: msg = json.loads(raw)
-            except Exception: await ws.send(json.dumps({"type":"error","error":"bad_json"})); continue
+            try:
+                msg = json.loads(raw)
+            except Exception:
+                await ws.send(safe_json({"type": "error", "error": "bad_json"}))
+                continue
+
+            mtype = msg.get("type")
             if msg.get("token") != C.token:
-                await ws.send(json.dumps({"type":"tool_result","id":msg.get("id"),"tool":msg.get("tool"),"ok":False,"error":"bad_token"})); continue
-            if msg.get("type") == "ping": await ws.send(json.dumps({"type":"pong"}))
-            elif msg.get("type") == "tool_call": await run_tool(ws, msg)
-    except websockets.ConnectionClosed: pass
-    finally: log("client disconnected", Y)
+                await ws.send(safe_json({
+                    "type": "tool_result", "id": msg.get("id"), "tool": msg.get("tool"),
+                    "ok": False, "error": "bad_token", "message": "pairing token mismatch",
+                }))
+                log("bad token - rejected", R)
+                continue
+
+            if mtype == "ping":
+                await ws.send(safe_json({"type": "pong"}))
+            elif mtype == "tool_call":
+                await run_tool(ws, msg)
+            elif mtype == "approve":
+                await run_tool(ws, {
+                    "id": msg.get("id") or "approve",
+                    "tool": msg.get("tool"),
+                    "args": msg.get("args") or {},
+                    "approved": True,
+                })
+    except websockets.ConnectionClosed:
+        pass
+    except Exception as e:
+        log(f"handler error: {e}", R)
+    finally:
+        log("client disconnected", Y)
+
+
 async def run_tool(ws, msg):
-    tid = msg.get("id") or "0"; name = msg.get("tool"); args = msg.get("args") or {}; dry = msg.get("dry_run", False)
-    log(f"<- {name} {json.dumps(args)[:160]}", B)
+    tid = msg.get("id") or "0"
+    name = msg.get("tool")
+    raw_args = msg.get("args") or {}
+    dry = msg.get("dry_run", False)
+    approved = bool(msg.get("approved"))
+    log(f"<- {name} {json.dumps(raw_args)[:160]}", B)
+
     t = registry.get(name)
     if not t:
-        err = f"unknown tool: {name}"; log(f"-> BLOCKED: {err}", R)
-        d = DBI.log(name, args, False, dry, error=err)
-        await ws.send(json.dumps({"type":"tool_result","id":tid,"tool":name,"ok":False,"error":"unknown_tool","message":err,"log_id":d})); return
-    if t["destructive"] and not dry and not msg.get("approved"): dry = True
+        err = f"unknown tool: {name}"
+        log(f"-> BLOCKED: {err}", R)
+        d = DBI.log(name, raw_args, False, dry, error=err)
+        await ws.send(safe_json({
+            "type": "tool_result", "id": tid, "tool": name, "ok": False,
+            "error": "unknown_tool", "message": err, "log_id": d,
+        }))
+        return
+
+    args = sanitize_args(t["fn"], raw_args)
+
+    if t["destructive"] and not dry and not approved:
+        dry = True
+
     t0 = time.time()
     try:
-        res = await asyncio.get_event_loop().run_in_executor(None, lambda: t["fn"](**args)); ok, err = True, None
-    except guard.GuardError as e: ok, err, res = False, f"{e.code}: {e.message}", {"error":e.code}
-    except Exception as e: ok, err, res = False, f"{type(e).__name__}: {e}", {"error":str(e)}
-    dur = int((time.time()-t0)*1000)
-    log(f"-> {'result' if ok else 'BLOCKED'} ({dur}ms): {err or json.dumps(res)[:200]}", G if ok else R)
+        res = await asyncio.get_event_loop().run_in_executor(None, lambda: t["fn"](**args))
+        ok, err = True, None
+    except guard.NeedsApproval as e:
+        log(f"-> NEEDS APPROVAL: {e.cmd}", Y)
+        d = DBI.log(name, args, False, dry, error="needs_approval", result={"cmd": e.cmd})
+        await ws.send(safe_json({
+            "type": "tool_result", "id": tid, "tool": name, "ok": False,
+            "needs_approval": True, "reason": e.message, "cmd": e.cmd, "log_id": d,
+        }))
+        return
+    except guard.GuardError as e:
+        ok, err, res = False, f"{e.code}: {e.message}", {"error": e.code}
+    except TypeError as e:
+        ok, err, res = False, f"bad_args: {e}", {"ok": False, "error": f"bad_args: {e}"}
+    except Exception as e:
+        ok, err, res = False, f"{type(e).__name__}: {e}", {"ok": False, "error": str(e)}
+
+    dur = int((time.time() - t0) * 1000)
+    log(f"-> {'result' if ok else 'BLOCKED'} ({dur}ms): {err or str(res)[:220]}", G if ok else R)
+
     d = DBI.log(name, args, ok, dry, error=err, result=res, duration_ms=dur)
-    await ws.send(json.dumps({"type":"tool_result","id":tid,"tool":name,"ok":ok,"dry_run":dry,"duration_ms":dur,"data":res,"error":err,"log_id":d}))
+    await ws.send(safe_json({
+        "type": "tool_result", "id": tid, "tool": name, "ok": ok,
+        "dry_run": dry, "duration_ms": dur,
+        "data": res, "error": err, "log_id": d,
+    }))
+
+
 async def main():
     n = registry.load_all()
     log(f"tools loaded ({len(n)}): {', '.join(n)}")
-    log(f"token: {C.token}", Y); log(f"listening on ws://{C.host}:{C.port}"); log("ready.")
-    async with websockets.serve(handle, C.host, C.port): await asyncio.Future()
+    log(f"token: {C.token}", Y)
+    log(f"listening on ws://{C.host}:{C.port}")
+    log("ready. waiting for extension...")
+    async with websockets.serve(handle, C.host, C.port):
+        await asyncio.Future()
+
+
 if __name__ == "__main__":
-    try: asyncio.run(main())
-    except KeyboardInterrupt: log("shutdown", Y)
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        log("shutdown", Y)
