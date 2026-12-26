@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dex Agent",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Give your AI hands. Local, visible, system-safe.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
@@ -9,7 +9,10 @@
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
     "https://claude.ai/*",
-    "https://gemini.google.com/*"
+    "https://gemini.google.com/*",
+    "https://grok.com/*",
+    "https://www.perplexity.ai/*",
+    "https://copilot.microsoft.com/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
@@ -19,14 +22,20 @@
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
         "https://claude.ai/*",
-        "https://gemini.google.com/*"
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://www.perplexity.ai/*",
+        "https://copilot.microsoft.com/*"
       ],
       "js": [
         "content/common.js",
         "content/deepseek.js",
         "content/chatgpt.js",
         "content/claude.js",
-        "content/gemini.js"
+        "content/gemini.js",
+        "content/grok.js",
+        "content/perplexity.js",
+        "content/copilot.js"
       ],
       "css": ["content/deck.css"],
       "run_at": "document_idle"

@@ -1,4 +1,4 @@
-// Dex Agent v0.9.0 popup
+// Dex Agent v0.9.1 popup
 const DAEMON_URL = "ws://127.0.0.1:8765";
 
 function setStatus(online, text) {
@@ -12,9 +12,7 @@ chrome.storage.local.get(["dex_token"], (r) => {
 
 document.getElementById("save").addEventListener("click", () => {
   const v = document.getElementById("token").value.trim();
-  chrome.storage.local.set({ dex_token: v }, () => {
-    setStatus(true, "Token saved ✓");
-  });
+  chrome.storage.local.set({ dex_token: v }, () => setStatus(true, "Token saved ✓"));
 });
 
 document.getElementById("copy").addEventListener("click", () => {
@@ -35,25 +33,27 @@ document.getElementById("reload").addEventListener("click", () => {
 });
 
 document.getElementById("openHosts").addEventListener("click", () => {
-  ["https://chat.deepseek.com/", "https://chatgpt.com/", "https://claude.ai/", "https://gemini.google.com/"].forEach(u => {
-    chrome.tabs.create({ url: u });
-  });
+  [
+    "https://chat.deepseek.com/",
+    "https://chatgpt.com/",
+    "https://claude.ai/",
+    "https://gemini.google.com/",
+    "https://grok.com/",
+    "https://www.perplexity.ai/",
+    "https://copilot.microsoft.com/"
+  ].forEach(u => chrome.tabs.create({ url: u }));
 });
 
 function checkDaemon() {
   try {
     const ws = new WebSocket(DAEMON_URL);
     ws.onopen = () => {
-      const v = document.getElementById("token").value.trim();
       ws.send(JSON.stringify({ type: "ping" }));
       setStatus(true, "daemon online ✓");
       ws.close();
     };
     ws.onerror = () => setStatus(false, "daemon offline — run dexagent.bat");
-    ws.onclose = () => {};
-  } catch (e) {
-    setStatus(false, "daemon offline");
-  }
+  } catch (e) { setStatus(false, "daemon offline"); }
 }
 checkDaemon();
 setInterval(checkDaemon, 3000);

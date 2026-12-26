@@ -49,7 +49,10 @@ window.DEX.initBridge = function () {
     host.includes("chatgpt") || host.includes("openai") ? "ChatGPT" :
     host.includes("deepseek") ? "DeepSeek" :
     host.includes("claude") ? "Claude" :
-    host.includes("gemini") ? "Gemini" : host;
+    host.includes("gemini") ? "Gemini" :
+    host.includes("grok") ? "Grok" :
+    host.includes("perplexity") ? "Perplexity" :
+    host.includes("copilot") ? "Copilot" : host;
 
   const old = document.getElementById("dex-deck");
   if (old) old.remove();
@@ -77,7 +80,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.9.0</span>
+        <span>DEX AGENT v0.9.1</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-stop-all" title="Emergency STOP" style="color:#e74c3c;font-weight:700;">⛔</button><button id="dex-min">—</button></div>
@@ -287,7 +290,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.9.0]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.9.1]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -601,7 +604,7 @@ window.DEX.initBridge = function () {
       const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.9.0 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.9.1 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",

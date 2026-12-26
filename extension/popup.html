@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Dex Agent v0.9.0</title>
+<title>Dex Agent v0.9.1</title>
 <style>
 body{background:#12121a;color:#eee;font-family:monospace;padding:14px;width:280px;margin:0}
 h3{margin:0 0 8px;color:#2ecc71;font-size:14px}
@@ -17,25 +17,17 @@ input{flex:1;background:#1a1a24;border:1px solid #2e2e3d;color:#eee;padding:6px;
 </style>
 </head>
 <body>
-<h3><span id="dot" class="dot"></span>DEX AGENT v0.9.0</h3>
-<div class="row">
-  <span id="status" class="small">Checking daemon...</span>
-</div>
+<h3><span id="dot" class="dot"></span>DEX AGENT v0.9.1</h3>
+<div class="row"><span id="status" class="small">Checking daemon...</span></div>
 <div class="row">
   <input id="token" placeholder="paste token from CMD" />
   <button id="copy" title="Copy token">📋</button>
 </div>
-<div class="row">
-  <button id="save" class="primary">Save token</button>
-</div>
-<div class="row">
-  <button id="reload">🔄 Reload plugins</button>
-</div>
-<div class="row">
-  <button id="openHosts">🌐 Open AI hosts</button>
-</div>
+<div class="row"><button id="save" class="primary">Save token</button></div>
+<div class="row"><button id="reload">🔄 Reload plugins</button></div>
+<div class="row"><button id="openHosts">🌐 Open AI hosts</button></div>
 <div class="small">
-  Run <b>dexagent.bat</b> first. Token is auto-copied to your clipboard on daemon start. Paste here, then click Start in the bottom-right deck on DeepSeek/ChatGPT/Claude/Gemini.
+  Run <b>dexagent.bat</b> first (token auto-copies). Paste here, then <b>Start</b> in deck on any of 7 hosts.
 </div>
 <script src="popup.js"></script>
 </body>
