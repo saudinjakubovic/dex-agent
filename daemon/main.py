@@ -15,7 +15,7 @@ from db import DB
 C = config.CONFIG
 DBI = DB()
 POOL = ThreadPoolExecutor(max_workers=8)
-VERSION = "0.8.9"
+VERSION = "1.0.0"
 
 G, R, Y, B, CYN, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[96m", "\033[0m"
 

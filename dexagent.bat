@@ -1,14 +1,13 @@
 @echo off
-title Dex Agent v0.9.9 - live log
+title Dex Agent v1.0.0 - live log
 cd /d "%~dp0"
 set PYTHONUNBUFFERED=1
 cls
 echo.
 echo  ============================================================
-echo    DEX AGENT v0.9.9  -  LOCAL PC AGENT
+echo    DEX AGENT v1.0.0  -  RELEASE
 echo    Token auto-copies to clipboard on start.
-echo    7 AI hosts: DeepSeek, ChatGPT, Claude, Gemini, Grok,
-echo                Perplexity, Copilot.
+echo    Paste into deck with Ctrl+V, click Start.
 echo  ============================================================
 echo.
 if not exist daemon\main.py (

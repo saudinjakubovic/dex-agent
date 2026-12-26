@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dex Agent",
-  "version": "0.9.9",
+  "version": "1.0.0",
   "description": "Give your AI hands. Local, visible, system-safe.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
@@ -41,5 +41,19 @@
       "run_at": "document_idle"
     }
   ],
-  "action": { "default_popup": "popup.html" }
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
 }

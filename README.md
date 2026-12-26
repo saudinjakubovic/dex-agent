@@ -1,4 +1,4 @@
-# Dex Agent v0.9.9
+# Dex Agent v1.0.0 — Release
 
 > **Dex Agent doesn't think. It does.**
 
@@ -12,112 +12,75 @@ You talk. It does. You watch.
 
 Requirements: Python 3.11+, Git, Chrome/Edge/Brave.
 
-Option A — one-command installer (recommended):
+**One-command installer (recommended):**
 
     powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 It creates:
-- Desktop shortcut **Dex Agent** (starts `dexagent.bat`, token auto-copies to clipboard)
-- Desktop + Start Menu browser launchers for all 7 AI hosts with `--load-extension="<repo>\extension"` — **the deck loads automatically**, no `chrome://extensions` needed.
+- Desktop shortcut **Dex Agent** → starts `dexagent.bat` (token auto-copies to clipboard)
+- Desktop + Start Menu browser launchers for all 7 AI hosts with `--load-extension="<repo>\extension"` — the deck loads automatically
 
-Option B — manual:
+**Manual:**
 
     git clone https://github.com/saudinjakubovic/dex-agent.git
     cd dex-agent
     pip install -r daemon\requirements.txt
     dexagent.bat
 
-Load `extension/` unpacked in `chrome://extensions`, open any supported AI host, paste the token from CMD (auto-copied to clipboard), click **Start**.
+Load `extension/` unpacked in `chrome://extensions`, open an AI host, paste token (Ctrl+V), click **Start**.
 
 ---
 
 ## Quickstart
 
-1. Double-click **Dex Agent** (or run `dexagent.bat`) → CMD opens, giant token banner, token copied to clipboard.
-2. Double-click **DeepSeek (Dex Agent)** (or ChatGPT/Claude/Gemini/Grok/Perplexity/Copilot launcher) → browser opens with deck bottom-right.
-3. Paste token with **Ctrl+V** → click **Start**.
-4. Type your task in the chat. The AI emits a ````dex```` JSON block → daemon executes → `[DEX RESULT]` auto-sends back.
+1. Double-click **Dex Agent** → CMD opens with big token banner + token auto-copied to clipboard.
+2. Double-click **DeepSeek (Dex Agent)** (or ChatGPT/Claude/Gemini/Grok/Perplexity/Copilot launcher).
+3. Paste token in the bottom-right deck (Ctrl+V) → click **Start**.
+4. Talk to the AI normally. It emits a ````dex```` JSON block → daemon executes → `[DEX RESULT]` auto-sends back.
 
-Example tasks:
-- `open Steam and search Outlast`
-- `what's eating my RAM?`
-- `scan junk and tell me how much space I can free`
-- `find RZL trainer for GTA San Andreas, check URL safety, download to quarantine and scan with Defender`
-- `fix GTA San Andreas crash` (real run: found conflicting ASI plugin, disabled, relaunched, verified `WorkingSet64`, `MainWindowHandle`, `Responding=true`)
-- `install Granny on Steam` (CEF dialog, no OCR/UIA controls → `find_button_by_color` found the blue Install button blob → `click_safe` refused Cancel and clicked Install → download started)
+---
+
+## Useful quick actions in deck (v1.0.0)
+
+- **🩺 System Check** — OS, CPU, RAM, disks, battery, uptime, top 5 RAM processes
+- **🧹 Scan Junk** — safe Windows junk scan with sizes
+- **👁 What's On Screen** — screenshot + OCR sample + cursor + active window
+- **🔎 Find App** — smart word/alias locator (Start Menu, Steam, Registry, drives)
+- **⬇ Safe Download** — `check_url_safety` + quarantine + Defender scan
+- **🪟 Windows** — list visible windows
+
+Plus tabs `Feed | Tools | Stats | Docs`, Emergency ⛔ STOP, Auto-loop ON/OFF, Dry-run-all ON/OFF, YES / ALWAYS (this chat) / NO approval card.
 
 ---
 
 ## 2,000+ built-in commands (category-indexed)
 
-`list_commands {}` returns total count, category index, and top 40 core tools.
-`list_commands {"category":"apps"}` or `list_commands {"query":"gpu"}` drills down.
+`list_commands {}` → total count, categories, top 30 core tools.
+`list_commands {"category":"apps"}` / `list_commands {"query":"gpu"}` → drill down.
 
-Categories:
-- **core** — ping, list_commands, reload_plugins, list_plugins, dex_version, export_actions_json
-- **fs / files** — read/write/delete/exists/hash/size by extension (110+ extensions), zip, find, recent
-- **clean** — scan_junk, clean_junk, broken shortcuts, disk_report, large files, recycle bin
-- **apps** — open/kill/focus/restart for 90+ apps, launch games/Steam, find_app, list_apps, uninstall
-- **settings** — 100+ `ms-settings:` pages (display, network, update, privacy, gaming, backup, ...)
-- **ps** — auto-wrapped PowerShell `Get-*` / `Test-*` / `Resolve-*` / `Measure-*`
-- **services** — status/start/stop/restart for 120+ Windows services
-- **registry** — HKCU-safe read/write/delete for 20+ keys (HKLM/HKCR hard-blocked)
-- **tasks** — run/disable 40 scheduled tasks
-- **power** — shutdown, restart, sleep, hibernate, lock, logoff
-- **net / web** — wifi, firewall, proxy, netstat, arp, dns, traceroute, speedtest, web_search, check_url_safety, Defender-scanned download_file
-- **sys** — system_info, processes, battery, network, clipboard, screenshot, startup, disks, uptime, updates, event logs
-- **vision** — capture_screen_vision, ocr_crop, find_text_on_screen, find_button_by_color, hover_scan_grid, hover_and_read, uia_find_controls, uia_click, click_text, click_safe, verify_click, wait_for_text
-- **ui** — mouse_move, mouse_click, type_text, send_keys, focus_window, list_windows, speak
-- **dev** — git/npm/pip/docker/vercel/vscode, run py/node scripts
-- **helpers** — base64, url, uuid, password, hash (sha1/256/512/md5), json, csv, math, date
-- **plugins** — anything dropped in `/plugins/*.py` hot-loads within 2s
+Categories: `core`, `fs/files`, `clean`, `apps`, `settings`, `ps`, `services`, `registry`, `tasks`, `power`, `net/web`, `sys`, `vision`, `ui`, `dev`, `helpers`, `plugins`.
 
 ---
 
-## Safety — hardblock + YES/ALWAYS/NO
+## Safety
 
-Hard-blocked forever (never asks, never runs):
-- `C:\Windows\*`, `C:\ProgramData\*`, `C:\Boot`, `C:\Recovery`, `C:\System Volume Information`
-- Registry `HKLM`, `HKCR`, `HKU\.DEFAULT`
-- Shell: `format`, `diskpart`, `bcdedit`, `takeown`, `icacls`, `reg delete HKLM`, `shutdown /s`, `taskkill /f /im explorer`
-
-Read/launch only:
-- `C:\Program Files\*`, `C:\Program Files (x86)\*`
-- Games: Steam/Epic/GOG libraries + user whitelists (`dexagent.ini` → `[protected_paths]`)
-
-Destructive tools pop the deck card:
-- **✔ YES** — allow this one run
-- **✔ ALWAYS** — allow this tool for the rest of this chat
-- **✘ NO** — deny, tells AI user denied
-
-Vision click safety (`click_safe`): refuses to click if OCR around cursor contains `cancel / purchase / buy / delete / uninstall / remove / close` unless `expect_text` matches.
-
-Every action printed live in CMD + logged in SQLite (`~/.dex/actions.db`).
+- **Hardblocked forever**: `C:\Windows`, `C:\ProgramData`, `C:\Boot`, `C:\Recovery`, `HKLM`, `HKCR`, `format`, `diskpart`, `reg delete HKLM`, `shutdown /s`...
+- **Program Files & games**: read/launch only.
+- **Destructive tools**: YES / ALWAYS (this chat) / NO card in deck.
+- **`click_safe`**: refuses Cancel / Purchase / Delete / Uninstall near cursor unless `expect_text` matches.
+- **Log**: live in CMD + SQLite `~/.dex/actions.db` (`export_actions_json`).
 
 ---
 
 ## Plugins
 
-Drop a `.py` file in `/plugins/`:
-
-    from registry import tool
-
-    @tool("hello_plugin", "Say hello", {"name": "string"}, category="plugin")
-    def hello_plugin(name="world"):
-        return {"ok": True, "message": f"Hello, {name}!"}
-
-Daemon hot-loads within 2 seconds or click 🔄 in the deck. See `docs/plugins.md`.
+Drop any `.py` with `@tool` into `/plugins/` → hot-loads within 2s or 🔄 in deck. See `docs/plugins.md`.
 
 ---
 
 ## Docs
 
-- `docs/commands.md` — full command reference by category
-- `docs/plugins.md` — write your own tool
-- `docs/security.md` — guard model, approval flow, `click_safe`, UIA
-- `docs/vision.md` — OCR, color-blob button finder, hover grid, safe click
-- `ROADMAP.md` — v1.0.0 + future plans
-- `CHANGELOG.md` — every version
+`docs/commands.md` · `docs/plugins.md` · `docs/security.md` · `docs/vision.md` · `ROADMAP.md` · `CHANGELOG.md`
 
 ---
 

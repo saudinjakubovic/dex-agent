@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}"
+          $zip = "dex-agent-$ver.zip"
+          Compress-Archive -Path daemon,extension,plugins,dexagent.bat,dexagent.ini,install.ps1,uninstall.ps1,README.md,LICENSE,VERSION,ROADMAP.md,CHANGELOG.md,docs,protocol -DestinationPath $zip
+          Get-FileHash $zip -Algorithm SHA256 | Out-File "$zip.sha256"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dex-agent-*.zip
+            dex-agent-*.zip.sha256
+          generate_release_notes: true

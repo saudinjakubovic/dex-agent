@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $Repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Repo
 
-Write-Host "`n=== Dex Agent v0.9.2 installer ===`n" -ForegroundColor Cyan
+Write-Host "`n=== Dex Agent v1.0.0 installer ===`n" -ForegroundColor Cyan
 
 try {
   $py = & python --version 2>&1

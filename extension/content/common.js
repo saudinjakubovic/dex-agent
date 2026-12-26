@@ -1,32 +1,30 @@
-// Dex Agent v0.8.7 - general vision + Windows UIA + color blob button finder + safe click + no cap
+// Dex Agent v1.0.0 - clean deck UI, 6 useful quick actions, tabs, clipboard token paste
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
 const META = {
   ping:["⚡","core",20], list_commands:["📜","core",120], reload_plugins:["🔄","core",30],
-  read_file:["📄","fs",60], write_file:["✍️","fs",90], list_dir:["📁","fs",50],
-  stat_path:["📊","fs",30], delete_folder:["🗑️","fs",40], find_file:["🔎","fs",70],
-  zip_folder:["🗜️","fs",40], unzip_file:["📦","fs",40],
+  quick_system_check:["🩺","core",120], quick_scan_clean:["🧹","core",90], whats_on_screen:["👁️","vision",200],
+  safe_download_url:["⬇️","web",120], smart_find_app:["🔎","apps",40], agent_report:["❤️","core",40],
+  find_app:["🔎","apps",40], launch_app:["🚀","apps",30], launch_steam_game:["🎮","apps",30],
+  open_url:["🌐","apps",20], open_folder:["📂","apps",20], list_apps:["📦","apps",100],
+  read_file:["📄","fs",60], write_file:["✍️","fs",90], list_dir:["📁","fs",50], stat_path:["📊","fs",30],
+  delete_folder:["🗑️","fs",40], find_file:["🔎","fs",70], zip_folder:["🗜️","fs",40], unzip_file:["📦","fs",40],
   scan_junk:["🧹","clean",80], clean_junk:["✨","clean",90], find_broken_shortcuts:["🧩","clean",70],
-  disk_report:["💾","clean",120], list_large_files:["📦","clean",70],
+  disk_report:["💾","clean",120], list_large_files:["📦","clean",70], recycle_bin_size:["🗑️","clean",30],
+  empty_recycle_bin:["🗑️","clean",30],
   run_shell:["💻","shell",50],
   system_info:["🖥️","sys",90], list_processes:["⚙️","sys",90], list_startup:["🚀","sys",70],
   battery_status:["🔋","sys",30], network_info:["🌐","sys",60], screenshot:["📸","sys",40],
   clipboard_get:["📋","sys",30], clipboard_set:["📋","sys",30], notify:["🔔","sys",20],
   kill_process:["⛔","sys",30], kill_process_tree:["⛔","sys",30], dns_flush:["🌐","sys",20],
-  find_app:["🔎","apps",40], launch_app:["🚀","apps",30], launch_steam_game:["🎮","apps",30],
-  open_url:["🌐","apps",20], open_folder:["📂","apps",20], list_apps:["📦","apps",100],
-  uninstall_app:["🗑️","apps",40], media_control:["🎵","media",20],
-  open_in_vscode:["🧩","dev",20], git_status:["🌿","dev",60], git_commit:["✅","dev",50],
-  git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80], hello_plugin:["👋","plugin",20],
   web_search:["🌐","web",80], check_url_safety:["🔍","web",50], download_file:["⬇️","web",120],
   list_windows:["🪟","sys",70], focus_window:["🪟","sys",20], set_volume:["🔊","media",20],
   mute_toggle:["🔇","media",20], lock_pc:["🔒","sys",10], sleep_pc:["💤","sys",10],
   list_services:["⚙️","sys",100], restart_service:["⚙️","sys",30], wifi_info:["📶","sys",80],
-  disk_health:["💽","sys",80], recycle_bin_size:["🗑️","clean",30], empty_recycle_bin:["🗑️","clean",30],
-  list_env_vars:["🌿","sys",120], recent_files:["🕒","fs",90], add_startup:["🚀","sys",30],
-  remove_startup:["🚀","sys",30], file_hash:["🔐","fs",40], ping_host:["📡","sys",40],
-  port_check:["🔌","sys",30], public_ip:["🌍","sys",20],
+  disk_health:["💽","sys",80], list_env_vars:["🌿","sys",120], recent_files:["🕒","fs",90],
+  add_startup:["🚀","sys",30], remove_startup:["🚀","sys",30], file_hash:["🔐","fs",40],
+  ping_host:["📡","sys",40], port_check:["🔌","sys",30], public_ip:["🌍","sys",20],
   get_screen_resolution:["🖥️","sys",10], mouse_move:["🖱️","ui",10], mouse_click:["🖱️","ui",10],
   type_text:["⌨️","ui",20], send_keys:["⌨️","ui",20],
   cursor_position:["🖱️","vision",10], capture_screen_vision:["👁️","vision",200],
@@ -35,12 +33,12 @@ const META = {
   type_into_field:["⌨️","vision",60], verify_click:["✅","vision",80], wait_for_text:["⏳","vision",40],
   hover_and_read:["🖱️","vision",80], uia_find_controls:["🪟","vision",100],
   uia_click:["🪟","vision",40], click_safe:["🛡️","vision",50],
-  ocr_crop:["🔍","vision",120], find_button_by_color:["🎨","vision",100],
-  hover_scan_grid:["🖱️","vision",150],
+  ocr_crop:["🔍","vision",120], find_button_by_color:["🎨","vision",100], hover_scan_grid:["🖱️","vision",150],
   wait_for_file:["⏳","sys",30], wait_for_process:["⏳","sys",30], wait_for_download:["⏳","sys",60],
-  agent_health:["❤️","core",40], clipboard_history:["📋","sys",40], open_chat_url:["🌐","apps",20],
-  speak:["🔊","sys",30], screen_record_start:["🎥","vision",60], screen_record_stop:["🎥","vision",30],
-
+  clipboard_history:["📋","sys",40], open_chat_url:["🌐","apps",20], speak:["🔊","sys",30],
+  screen_record_start:["🎥","vision",60], screen_record_stop:["🎥","vision",30],
+  open_in_vscode:["🧩","dev",20], git_status:["🌿","dev",60], git_commit:["✅","dev",50],
+  git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80],
 };
 
 window.DEX.initBridge = function () {
@@ -80,23 +78,26 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.9.9</span>
+        <span>DEX AGENT v1.0.0</span>
         <span class="dex-site">${site}</span>
       </div>
-      <div class="dex-header-btns"><button id="dex-stop-all" title="Emergency STOP" style="color:#e74c3c;font-weight:700;">⛔</button><button id="dex-min">—</button></div>
+      <div class="dex-header-btns">
+        <button id="dex-stop-all" title="Emergency STOP" style="color:#e74c3c;font-weight:700;font-size:15px;">⛔</button>
+        <button id="dex-min">—</button>
+      </div>
     </div>
     <div id="dex-deck-body">
       <div class="dex-row">
-        <input id="dex-token" placeholder="paste token from CMD" />
+        <input id="dex-token" placeholder="paste token (auto-copied from CMD)" />
         <button id="dex-start" class="dex-btn primary" disabled>Start</button>
       </div>
-      <div id="dex-hint" style="font-size:10px;color:#8b8b9e;">Run dexagent.bat to start daemon</div>
+      <div id="dex-hint" style="font-size:10px;color:#8b8b9e;">Run dexagent.bat → token auto-copies → Ctrl+V here</div>
 
       <div class="dex-row">
         <button id="dex-auto" class="dex-btn" style="flex:1;background:#1f3a2c;border-color:#2ecc71;color:#2ecc71;">Auto: ON</button>
+        <button id="dex-dry" class="dex-btn" style="flex:1;">Dry-run: OFF</button>
         <button id="dex-reload" class="dex-btn" title="Reload plugins">🔄</button>
         <button id="dex-send" class="dex-btn" style="flex:1;background:#3b3b52;border-color:#ffb86c;color:#ffb86c;">📨 Send</button>
-        <button id="dex-copy" class="dex-btn" title="Copy prompt">📋</button>
       </div>
       <div id="dex-pending" style="font-size:10px;color:#ffb86c;display:none;">Pending — press Send</div>
 
@@ -110,44 +111,46 @@ window.DEX.initBridge = function () {
         </div>
       </div>
 
+      <div class="dex-row" style="margin-top:4px;">
+        <button id="dex-tab-feed" class="dex-btn" style="flex:1;background:#2ecc71;color:#06140c;">Feed</button>
+        <button id="dex-tab-tools" class="dex-btn" style="flex:1;">Tools</button>
+        <button id="dex-tab-stats" class="dex-btn" style="flex:1;">Stats</button>
+        <button id="dex-tab-docs" class="dex-btn" style="flex:1;">Docs</button>
+      </div>
+
+      <div class="dex-quick">
+        <button data-p="run quick system check and tell me the summary">🩺 System Check</button>
+        <button data-p="scan junk and tell me how much space I can free">🧹 Scan Junk</button>
+        <button data-p="what is on my screen right now?">👁 What's On Screen</button>
+        <button data-p="find app: notepad">🔎 Find App</button>
+        <button data-p="safely download this URL and scan with defender: ">⬇ Safe Download</button>
+        <button data-p="list all open windows">🪟 Windows</button>
+      </div>
+
       <div class="dex-stats">
         <div class="dex-stat"><b id="dex-s-cmds">0</b><span>commands</span></div>
         <div class="dex-stat"><b id="dex-s-tok">0</b><span>tokens</span></div>
         <div class="dex-stat"><b id="dex-s-blk">0</b><span>blocked</span></div>
       </div>
-      <div class="dex-quick">
-        <button data-p="ping the agent">⚡ Ping</button>
-        <button data-p="scan junk and tell me how much space I can free">🧹 Scan Junk</button>
-        <button data-p="clean junk and tell me how much was freed">✨ Clean Junk</button>
-        <button data-p="show disk report of my user folder">💾 Disk Report</button>
-        <button data-p="open GTA San Andreas">🎮 Open GTA</button>
-        <button data-p="system info">🖥️ System Info</button>
-        <button data-p="search the web for a safe download of rzl trainer for gta san andreas, check url safety, download to quarantine and scan with defender">⬇ Safe Download</button>
-        <button data-p="check what windows are open">🪟 Windows</button>
-        <button data-p="capture the screen and tell me what is on it">👁 Vision</button>
-        <button data-p="find the Install button using uia_find_controls or find_button_by_color and click it safely">🪟 UIA Click</button>
-      </div>
-      
-      <div class="dex-row" style="margin-top:4px;">
-        <button id="dex-tab-feed" class="dex-btn" style="flex:1;background:#2ecc71;color:#06140c;">Feed</button>
-        <button id="dex-tab-tools" class="dex-btn" style="flex:1;">Tools</button>
-        <button id="dex-tab-stats" class="dex-btn" style="flex:1;">Stats</button>
-      </div>
-      <div class="dex-row" style="font-size:10px;color:#8b8b9e;gap:10px;">
-        <label style="display:flex;align-items:center;gap:4px;"><input id="dex-dryrun" type="checkbox" /> Dry-run all</label>
-        <label style="display:flex;align-items:center;gap:4px;"><input id="dex-sound" type="checkbox" checked /> Sound</label>
-      </div>
 
       <div id="dex-feed"></div>
+      <div id="dex-tools-view" style="display:none;font-size:11px;color:#b8b8cc;max-height:160px;overflow:auto;white-space:pre-wrap;"></div>
+      <div id="dex-stats-view" style="display:none;font-size:11px;color:#b8b8cc;max-height:160px;overflow:auto;white-space:pre-wrap;"></div>
+      <div id="dex-docs-view" style="display:none;font-size:11px;color:#b8b8cc;max-height:160px;overflow:auto;white-space:pre-wrap;"></div>
     </div>`;
   document.body.appendChild(deck);
 
   const $ = (id) => document.getElementById(id);
   const dot = $("dex-dot"), tokIn = $("dex-token"), btn = $("dex-start");
-  const autoBtn = $("dex-auto"), reloadBtn = $("dex-reload"), sendBtn = $("dex-send"), copyBtn = $("dex-copy");
+  const autoBtn = $("dex-auto"), dryBtn = $("dex-dry"), reloadBtn = $("dex-reload"), sendBtn = $("dex-send");
   const pendingEl = $("dex-pending"), approvalBox = $("dex-approval"), approvalReason = $("dex-approval-reason");
   const approvalCmd = $("dex-approval-cmd"), yesBtn = $("dex-approve-yes"), alwaysBtn = $("dex-approve-always"), noBtn = $("dex-approve-no");
   const hint = $("dex-hint"), feed = $("dex-feed");
+  const stopAllBtn = $("dex-stop-all");
+  const toolsView = $("dex-tools-view"), statsView = $("dex-stats-view"), docsView = $("dex-docs-view");
+
+  let dryRunAll = false;
+  let soundOn = true;
 
   const hdr = $("dex-deck-header");
   let drag = false, ox = 0, oy = 0;
@@ -183,7 +186,52 @@ window.DEX.initBridge = function () {
     $("dex-s-cmds").textContent = stats.cmds;
     $("dex-s-tok").textContent = stats.tokens;
     $("dex-s-blk").textContent = stats.blocked;
+    if (statsView && statsView.style.display !== "none") refreshStatsView();
   }
+
+  function refreshStatsView() {
+    statsView.textContent =
+      "Session commands: " + stats.cmds +
+      "\nSession tokens: " + stats.tokens +
+      "\nBlocked: " + stats.blocked +
+      "\nHost: " + site +
+      "\nDry-run all: " + (dryRunAll ? "ON" : "OFF") +
+      "\nAuto-loop: " + (autoSend ? "ON" : "OFF") +
+      "\nQueue length: " + toolQueue.length;
+  }
+
+  function refreshToolsView() {
+    toolsView.textContent = "Use list_commands in chat to see all 2000+ tools by category.\n\nTop tools:\n" +
+      Object.keys(META).slice(0, 60).map(k => "- " + k + " (" + (META[k][1] || "") + ")").join("\n");
+  }
+
+  function refreshDocsView() {
+    docsView.textContent =
+      "Dex Agent v1.0.0\n\n" +
+      "1. Start dexagent.bat → token auto-copies.\n" +
+      "2. Paste token in deck, click Start.\n" +
+      "3. Ask AI in natural language.\n\n" +
+      "Safety:\n" +
+      "- System paths hard-blocked forever.\n" +
+      "- Destructive tools ask YES / ALWAYS / NO.\n" +
+      "- click_safe refuses Cancel/Purchase/Delete near cursor.\n\n" +
+      "Docs: docs/commands.md · docs/plugins.md · docs/security.md · docs/vision.md";
+  }
+
+  function setTab(which) {
+    [feed, toolsView, statsView, docsView].forEach(v => { if (v) v.style.display = "none"; });
+    ["dex-tab-feed", "dex-tab-tools", "dex-tab-stats", "dex-tab-docs"].forEach(id => {
+      const el = $(id); if (el) el.style.background = "#2b2b3d";
+    });
+    if (which === "feed") { feed.style.display = "block"; $("dex-tab-feed").style.background = "#2ecc71"; }
+    if (which === "tools") { toolsView.style.display = "block"; refreshToolsView(); $("dex-tab-tools").style.background = "#2ecc71"; }
+    if (which === "stats") { statsView.style.display = "block"; refreshStatsView(); $("dex-tab-stats").style.background = "#2ecc71"; }
+    if (which === "docs") { docsView.style.display = "block"; refreshDocsView(); $("dex-tab-docs").style.background = "#2ecc71"; }
+  }
+  $("dex-tab-feed").addEventListener("click", () => setTab("feed"));
+  $("dex-tab-tools").addEventListener("click", () => setTab("tools"));
+  $("dex-tab-stats").addEventListener("click", () => setTab("stats"));
+  $("dex-tab-docs").addEventListener("click", () => setTab("docs"));
 
   function getTok() { return (tokIn.value || "").trim(); }
 
@@ -191,7 +239,7 @@ window.DEX.initBridge = function () {
     dot.className = "dex-dot" + (ok ? " online" : "");
     btn.disabled = !ok;
     hint.textContent = ok
-      ? (getTok() ? "Connected — token set" : "Connected — paste token from CMD")
+      ? (getTok() ? "Connected — token set" : "Connected — paste token (Ctrl+V)")
       : "Run dexagent.bat to start daemon";
   }
 
@@ -214,7 +262,7 @@ window.DEX.initBridge = function () {
         try {
           const m = JSON.parse(ev.data);
           if (m.type === "tool_result" && m.error === "bad_token") {
-            addFeed("✗ token changed — paste new token from CMD", "dex-feed-err");
+            addFeed("✗ token changed — paste new token from CMD (auto-copied)", "dex-feed-err");
             chrome.storage.local.remove(["dex_token"]);
             tokIn.value = ""; setOnline(true); busy = false;
             stagePrompt(defaultContract());
@@ -290,7 +338,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.9.9]",
+      "[SYSTEM BRIDGE: DEX AGENT v1.0.0]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -298,6 +346,19 @@ window.DEX.initBridge = function () {
       "```",
       "Wait for [DEX RESULT]. Then reply with: Connected to Dex Agent. I'm ready to work on your computer."
     ].join("\n");
+  }
+
+  function playApprovalSound() {
+    if (!soundOn) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      o.start(); o.stop(ctx.currentTime + 0.18);
+      setTimeout(() => ctx.close(), 400);
+    } catch (e) {}
   }
 
   function stagePrompt(text) {
@@ -327,6 +388,25 @@ window.DEX.initBridge = function () {
     addFeed(autoSend ? "Auto-loop ON" : "Auto-loop OFF", "dex-feed-ok");
   });
 
+  dryBtn.addEventListener("click", () => {
+    dryRunAll = !dryRunAll;
+    dryBtn.textContent = dryRunAll ? "Dry-run: ON" : "Dry-run: OFF";
+    dryBtn.style.background = dryRunAll ? "#3b2a1f" : "#2b2b3d";
+    dryBtn.style.color = dryRunAll ? "#ffb86c" : "#b8b8cc";
+    addFeed(dryRunAll ? "Dry-run ALL ON — destructive tools will preview only" : "Dry-run ALL OFF", "dex-feed-dry");
+  });
+
+  stopAllBtn.addEventListener("click", () => {
+    agentMode = false;
+    toolQueue.length = 0;
+    busy = false;
+    if (busyTimer) clearTimeout(busyTimer);
+    if (pendingApproval) { pendingApproval = null; approvalBox.style.display = "none"; }
+    btn.textContent = "Start";
+    btn.className = "dex-btn primary";
+    addFeed("⛔ EMERGENCY STOP — agent mode OFF, queue cleared", "dex-feed-err");
+  });
+
   reloadBtn.addEventListener("click", () => {
     if (!ws || ws.readyState !== 1) return;
     addFeed("🔄 reload_plugins...", "");
@@ -346,11 +426,6 @@ window.DEX.initBridge = function () {
       sendBtn.style.background = "#3b3b52"; sendBtn.style.color = "#ffb86c";
       addFeed(ok ? "📨 sent" : "send failed", ok ? "dex-feed-ok" : "dex-feed-err");
     }, 450);
-  });
-
-  copyBtn.addEventListener("click", () => {
-    const text = lastCommandPrompt || defaultContract();
-    navigator.clipboard.writeText(text).then(() => addFeed("copied", "dex-feed-ok"));
   });
 
   yesBtn.addEventListener("click", () => {
@@ -462,6 +537,7 @@ window.DEX.initBridge = function () {
       payload.approved = true;
       addFeed(`✔ auto-approved (always) ${obj.tool}`, "dex-feed-dry");
     }
+    if (dryRunAll) payload.dry_run = true;
 
     ws.send(JSON.stringify(payload));
     if (busyTimer) clearTimeout(busyTimer);
@@ -482,24 +558,26 @@ window.DEX.initBridge = function () {
     let sendObj = m;
 
     if (m.tool === "capture_screen_vision" && m.data && m.data.data_url) {
-      addFeed("👁️ screen captured (vision) — see image in deck", "dex-feed-ok");
+      addFeed("👁️ screen captured — preview in deck", "dex-feed-ok");
       const img = document.createElement("img");
       img.src = m.data.data_url;
-      img.style.width = "100%";
-      img.style.borderRadius = "6px";
-      img.style.marginTop = "4px";
-      feed.appendChild(img);
-      feed.scrollTop = feed.scrollHeight;
+      img.style.width = "100%"; img.style.borderRadius = "6px"; img.style.marginTop = "4px";
+      feed.appendChild(img); feed.scrollTop = feed.scrollHeight;
       sendObj = {
         type: m.type, id: m.id, tool: m.tool, ok: m.ok, dry_run: m.dry_run, duration_ms: m.duration_ms,
-        data: {
-          ok: true,
-          width: m.data.width,
-          height: m.data.height,
-          cursor: m.data.cursor,
-          ocr_sample: m.data.ocr_sample || "",
-          note: "image shown in deck; use find_text_on_screen / uia_find_controls / find_button_by_color"
-        }
+        data: { ok: true, width: m.data.width, height: m.data.height, cursor: m.data.cursor, ocr_sample: m.data.ocr_sample || "" }
+      };
+    }
+
+    if (m.tool === "find_button_by_color" && m.data && m.data.preview_data_url) {
+      addFeed(`🎨 color blobs: ${m.data.count} · top @ (${m.data.top_center?.x}, ${m.data.top_center?.y}) · OCR: ${m.data.top_ocr || ""}`, "dex-feed-ok");
+      const img = document.createElement("img");
+      img.src = m.data.preview_data_url;
+      img.style.width = "100%"; img.style.borderRadius = "6px"; img.style.marginTop = "4px";
+      feed.appendChild(img); feed.scrollTop = feed.scrollHeight;
+      sendObj = {
+        type: m.type, id: m.id, tool: m.tool, ok: m.ok, dry_run: m.dry_run, duration_ms: m.duration_ms,
+        data: { ok: true, found: m.data.found, color: m.data.color, count: m.data.count, top_center: m.data.top_center, top_ocr: m.data.top_ocr || "", blobs: (m.data.blobs || []).slice(0, 3) }
       };
     }
 
@@ -507,53 +585,20 @@ window.DEX.initBridge = function () {
       addFeed(`🖱️ hover @ (${m.data.x}, ${m.data.y}) · ${m.data.ocr || ""}`, "dex-feed-ok");
       const img = document.createElement("img");
       img.src = m.data.crop_data_url;
-      img.style.width = "100%";
-      img.style.borderRadius = "6px";
-      img.style.marginTop = "4px";
-      feed.appendChild(img);
-      feed.scrollTop = feed.scrollHeight;
+      img.style.width = "100%"; img.style.borderRadius = "6px"; img.style.marginTop = "4px";
+      feed.appendChild(img); feed.scrollTop = feed.scrollHeight;
       sendObj = {
         type: m.type, id: m.id, tool: m.tool, ok: m.ok, dry_run: m.dry_run, duration_ms: m.duration_ms,
-        data: {
-          ok: true,
-          x: m.data.x, y: m.data.y,
-          ocr: m.data.ocr || "",
-          uia_control: m.data.uia_control || null,
-          note: "crop shown in deck"
-        }
-      };
-    }
-
-    if (m.tool === "find_button_by_color" && m.data && m.data.preview_data_url) {
-      addFeed(`🎨 color blobs found: ${m.data.count} · top @ (${m.data.top_center?.x}, ${m.data.top_center?.y}) · OCR: ${m.data.top_ocr || ""}`, "dex-feed-ok");
-      const img = document.createElement("img");
-      img.src = m.data.preview_data_url;
-      img.style.width = "100%";
-      img.style.borderRadius = "6px";
-      img.style.marginTop = "4px";
-      feed.appendChild(img);
-      feed.scrollTop = feed.scrollHeight;
-      sendObj = {
-        type: m.type, id: m.id, tool: m.tool, ok: m.ok, dry_run: m.dry_run, duration_ms: m.duration_ms,
-        data: {
-          ok: true,
-          found: m.data.found,
-          color: m.data.color,
-          count: m.data.count,
-          top_center: m.data.top_center,
-          top_ocr: m.data.top_ocr || "",
-          blobs: (m.data.blobs || []).slice(0, 3),
-        }
+        data: { ok: true, x: m.data.x, y: m.data.y, ocr: m.data.ocr || "", uia_control: m.data.uia_control || null }
       };
     }
 
     let jsonStr = JSON.stringify(sendObj);
-    if (jsonStr.length > 5500) {
-      jsonStr = jsonStr.slice(0, 5500) + '…[truncated]" }';
-    }
+    if (jsonStr.length > 5500) jsonStr = jsonStr.slice(0, 5500) + '…[truncated]" }';
 
     if (m.needs_approval) {
       addFeed(`⚠ approval needed: ${m.reason || "allow?"}`, "dex-feed-dry");
+      playApprovalSound();
       approvalBox.style.display = "block";
       approvalReason.textContent = m.reason || "Allow this command?";
       approvalCmd.textContent = m.cmd || "";
@@ -591,20 +636,17 @@ window.DEX.initBridge = function () {
 
     refresh();
 
-    if (toolQueue.length > 0) {
-      drainQueue();
-      return;
-    }
+    if (toolQueue.length > 0) { drainQueue(); return; }
 
     if (m.tool === "list_commands" && m.data) {
       const total = m.data.total_commands || m.data.count || 0;
       const cats = m.data.categories || {};
       const coreTools = m.data.core_tools || m.data.commands || [];
       const catLines = Object.entries(cats).map(([k, v]) => `- ${k}: ${v} commands`).join("\n");
-      const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
+      const coreSummary = coreTools.slice(0, 30).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.9.9 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v1.0.0 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",
@@ -620,9 +662,10 @@ window.DEX.initBridge = function () {
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
-        "- Before web downloads: check_url_safety, then download_file.",
-        "- For native Win32/WPF/UWP dialogs: uia_find_controls -> uia_click (invoke exact control, never Cancel).",
-        "- For CEF/Steam/Electron/dark windows (uia_find_controls returns 0): do NOT blind-click. Use ocr_crop on dialog rect, or find_button_by_color {color:'steam_blue'|'green'|'red'|'white'|'#hex', region:[x1,y1,x2,y2]} -> top_center, or hover_scan_grid {region, target_text:'Install'} -> then click_safe {x,y, expect_text:'Install'}.",
+        "- Prefer high-level tools: quick_system_check, quick_scan_clean, whats_on_screen, safe_download_url, smart_find_app, agent_report.",
+        "- Before web downloads: check_url_safety, then download_file (or safe_download_url).",
+        "- For native Win32/WPF/UWP dialogs: uia_find_controls -> uia_click.",
+        "- For CEF/Steam/Electron/dark windows: ocr_crop, find_button_by_color, hover_scan_grid, then click_safe.",
         "- Reply with ONE dex JSON block to run a tool:",
         '{"tool":"<name>","args":{...},"reason":"<short why>"}',
         "- Wait for [DEX RESULT].",
@@ -684,104 +727,4 @@ window.DEX.initBridge = function () {
   }
 
   new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, characterData: true });
-
-  // v0.9.0 STOP / tabs / dry-run / sound
-  let dryRunAll = false;
-  let soundOn = true;
-
-  const stopAllBtn = $("dex-stop-all");
-  if (stopAllBtn) {
-    stopAllBtn.addEventListener("click", () => {
-      agentMode = false;
-      toolQueue.length = 0;
-      busy = false;
-      if (busyTimer) clearTimeout(busyTimer);
-      if (pendingApproval) { pendingApproval = null; approvalBox.style.display = "none"; }
-      btn.textContent = "Start";
-      btn.className = "dex-btn primary";
-      addFeed("⛔ EMERGENCY STOP — agent mode OFF, queue cleared", "dex-feed-err");
-    });
-  }
-
-  const dryEl = $("dex-dryrun");
-  if (dryEl) dryEl.addEventListener("change", () => {
-    dryRunAll = dryEl.checked;
-    addFeed(dryRunAll ? "Dry-run ALL ON (destructive tools will only preview)" : "Dry-run ALL OFF", "dex-feed-dry");
-  });
-
-  const soundEl = $("dex-sound");
-  if (soundEl) soundEl.addEventListener("change", () => {
-    soundOn = soundEl.checked;
-  });
-
-  function playApprovalSound() {
-    if (!soundOn) return;
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = 880;
-      o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.08, ctx.currentTime);
-      o.start(); o.stop(ctx.currentTime + 0.18);
-      setTimeout(() => ctx.close(), 400);
-    } catch (e) {}
-  }
-
-  // tab switching
-  const feedEl = $("dex-feed");
-  const toolsView = document.createElement("div");
-  toolsView.id = "dex-tools-view";
-  toolsView.style.cssText = "display:none;font-size:11px;color:#b8b8cc;max-height:160px;overflow:auto;";
-  const statsView = document.createElement("div");
-  statsView.id = "dex-stats-view";
-  statsView.style.cssText = "display:none;font-size:11px;color:#b8b8cc;max-height:160px;overflow:auto;";
-  if (feedEl && feedEl.parentNode) {
-    feedEl.parentNode.appendChild(toolsView);
-    feedEl.parentNode.appendChild(statsView);
-  }
-
-  function refreshViews() {
-    if (toolsView) {
-      toolsView.textContent = "Loaded commands (top 60):\n" + Object.keys(META).slice(0, 60).map(k => "- " + k + " (" + (META[k][1] || "") + ")").join("\n");
-    }
-    if (statsView) {
-      statsView.textContent =
-        "Session commands: " + stats.cmds +
-        "\nSession tokens: " + stats.tokens +
-        "\nBlocked: " + stats.blocked +
-        "\nHost: " + site +
-        "\nDry-run all: " + (dryRunAll ? "ON" : "OFF");
-    }
-  }
-
-  function setTab(which) {
-    if (feedEl) feedEl.style.display = which === "feed" ? "block" : "none";
-    if (toolsView) toolsView.style.display = which === "tools" ? "block" : "none";
-    if (statsView) statsView.style.display = which === "stats" ? "block" : "none";
-    const f = $("dex-tab-feed"), t = $("dex-tab-tools"), s = $("dex-tab-stats");
-    if (f) f.style.background = which === "feed" ? "#2ecc71" : "#2b2b3d";
-    if (t) t.style.background = which === "tools" ? "#2ecc71" : "#2b2b3d";
-    if (s) s.style.background = which === "stats" ? "#2ecc71" : "#2b2b3d";
-    if (which === "tools" || which === "stats") refreshViews();
-  }
-
-  if ($("dex-tab-feed")) $("dex-tab-feed").addEventListener("click", () => setTab("feed"));
-  if ($("dex-tab-tools")) $("dex-tab-tools").addEventListener("click", () => setTab("tools"));
-  if ($("dex-tab-stats")) $("dex-tab-stats").addEventListener("click", () => setTab("stats"));
-
-  // play sound when approval pops
-  const _origOnResult = onResult;
-  onResult = function(m) {
-    if (m && m.needs_approval) playApprovalSound();
-    return _origOnResult(m);
-  };
-
-  // force dry-run if toggle is ON
-  const _origSendTool = sendTool;
-  sendTool = function(obj) {
-    if (dryRunAll) obj = Object.assign({}, obj, { dry_run: true });
-    return _origSendTool(obj);
-  };
-
 };

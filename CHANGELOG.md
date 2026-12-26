@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 — first stable release
+- Clean v1.0.0 Command Deck UI: tabs (Feed/Tools/Stats/Docs), Emergency ⛔ STOP, Auto-loop ON/OFF, Dry-run-all ON/OFF, YES/ALWAYS/NO approval card, inline vision previews.
+- 6 useful quick actions: 🩺 System Check, 🧹 Scan Junk, 👁 What's On Screen, 🔎 Find App, ⬇ Safe Download, 🪟 Windows.
+- New high-level tools: quick_system_check, quick_scan_clean, whats_on_screen, safe_download_url, smart_find_app, agent_report.
+- 2,000+ category-indexed commands, 7 AI hosts, popup v3, token auto-copy on daemon start, install.ps1 (Desktop + Start Menu shortcuts + 7 browser launchers with preloaded extension), uninstall.ps1.
+- Safety model locked: hardblock + YES/ALWAYS/NO + click_safe + UIA.
+
 ## 0.9.9
 - Docs pack: README rewrite, docs/commands.md, docs/plugins.md, docs/security.md, docs/vision.md, ROADMAP.md, CHANGELOG.md
 - Version bump everywhere to 0.9.9

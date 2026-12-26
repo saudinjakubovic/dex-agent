@@ -1,4 +1,4 @@
-// Dex Agent v0.9.1 popup
+// Dex Agent v1.0.0 popup
 const DAEMON_URL = "ws://127.0.0.1:8765";
 
 function setStatus(online, text) {
