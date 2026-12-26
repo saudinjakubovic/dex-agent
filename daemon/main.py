@@ -1,4 +1,4 @@
-"""Dex Agent v0.5.0 - daemon entry point with arg sanitizer + approval support."""
+"""Dex Agent v0.6.0 - fast daemon with plugin hot-reload + arg sanitizer."""
 import asyncio
 import inspect
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import config, guard, registry
+import config, guard, registry, plugins
 from db import DB
 
 C = config.CONFIG
@@ -53,20 +53,22 @@ def sanitize_args(fn, args):
     for k, v in args.items():
         if k in valid:
             clean[k] = v
-
     for target, aliases in ARG_ALIASES.items():
         if target in valid and target not in clean:
             for a in aliases:
                 if a in args and args[a] is not None:
                     clean[target] = args[a]
                     break
-
     if accepts_kwargs:
         for k, v in args.items():
             if k not in clean:
                 clean[k] = v
-
     return clean
+
+
+@registry.tool("reload_plugins", "Reload plugins from /plugins folder without restarting daemon", {}, category="core")
+def reload_plugins():
+    return plugins.load_plugins(verbose=False)
 
 
 async def handle(ws):
@@ -83,9 +85,8 @@ async def handle(ws):
             if msg.get("token") != C.token:
                 await ws.send(safe_json({
                     "type": "tool_result", "id": msg.get("id"), "tool": msg.get("tool"),
-                    "ok": False, "error": "bad_token", "message": "pairing token mismatch",
+                    "ok": False, "error": "bad_token",
                 }))
-                log("bad token - rejected", R)
                 continue
 
             if mtype == "ping":
@@ -127,7 +128,6 @@ async def run_tool(ws, msg):
         return
 
     args = sanitize_args(t["fn"], raw_args)
-
     if t["destructive"] and not dry and not approved:
         dry = True
 
@@ -162,8 +162,13 @@ async def run_tool(ws, msg):
 
 
 async def main():
-    n = registry.load_all()
-    log(f"tools loaded ({len(n)}): {', '.join(n)}")
+    names = registry.load_all()
+    pl = plugins.load_plugins()
+    plugins.start_watcher()
+    names = registry.list_names()
+    log(f"tools loaded ({len(names)}): {', '.join(names)}")
+    if pl.get("loaded"):
+        log(f"plugins loaded: {', '.join(pl['loaded'])}", Y)
     log(f"token: {C.token}", Y)
     log(f"listening on ws://{C.host}:{C.port}")
     log("ready. waiting for extension...")

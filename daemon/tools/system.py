@@ -12,7 +12,7 @@ def system_info():
         "os": platform.platform(),
         "hostname": socket.gethostname(),
         "cpu_cores": psutil.cpu_count(logical=True),
-        "cpu_percent": psutil.cpu_percent(interval=0.3),
+        "cpu_percent": psutil.cpu_percent(interval=0.2),
         "ram_total_gb": round(vm.total / 1073741824, 1),
         "ram_used_gb": round(vm.used / 1073741824, 1),
         "ram_percent": vm.percent,
@@ -94,6 +94,30 @@ def kill_process(name=None, process=None, exe=None):
             if p.info["name"] and p.info["name"].lower() == target:
                 p.terminate()
                 killed.append(p.pid)
+        except Exception:
+            pass
+    return {"ok": True, "name": target, "killed_pids": killed}
+
+
+@tool("kill_process_tree", "Kill a process and all its child processes", {"name": "string"}, destructive=True, category="sys")
+def kill_process_tree(name=None, process=None, exe=None):
+    target = (name or process or exe or "").strip().lower()
+    if not target:
+        return {"ok": False, "error": "missing process name"}
+    if not target.endswith(".exe"):
+        target += ".exe"
+    killed = []
+    for p in psutil.process_iter(["name", "pid"]):
+        try:
+            if p.info["name"] and p.info["name"].lower() == target:
+                for child in p.children(recursive=True):
+                    try:
+                        child.terminate()
+                        killed.append(child.pid)
+                    except Exception:
+                        pass
+                p.terminate()
+                killed.append(p.info["pid"])
         except Exception:
             pass
     return {"ok": True, "name": target, "killed_pids": killed}

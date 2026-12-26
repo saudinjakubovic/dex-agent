@@ -1,5 +1,6 @@
-"""Dex Agent v0.5.0 - real junk scan, broken shortcuts, dns flush."""
+"""Dex Agent v0.6.0 - junk scanner + actual cleaner + broken shortcuts + dns flush."""
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from registry import tool
@@ -45,7 +46,36 @@ def scan_junk():
     return {"junk_mb": round(grand_total / 1048576, 2), "items": grand_items, "folders": results}
 
 
-@tool("find_broken_shortcuts", "Find broken Start Menu/Desktop shortcuts pointing to missing files", {}, category="clean")
+@tool("clean_junk", "Delete contents of safe junk folders (dry-run default)", {"labels": "array?", "dry_run": "bool?"}, destructive=True, category="clean")
+def clean_junk(labels=None, dry_run=True):
+    freed = 0
+    cleaned = []
+    errors = []
+    for label, path in SAFE_JUNK_DIRS:
+        if labels and label not in labels:
+            continue
+        p = Path(path)
+        if not p.exists():
+            continue
+        size, items = _dir_size(p)
+        if dry_run:
+            cleaned.append({"label": label, "path": str(p), "would_free_mb": round(size / 1048576, 2), "items": items})
+            freed += size
+            continue
+        for entry in p.iterdir():
+            try:
+                if entry.is_dir():
+                    shutil.rmtree(entry, ignore_errors=True)
+                else:
+                    entry.unlink(missing_ok=True)
+            except Exception as e:
+                errors.append(str(e))
+        freed += size
+        cleaned.append({"label": label, "path": str(p), "freed_mb": round(size / 1048576, 2), "items": items})
+    return {"dry_run": dry_run, "total_mb": round(freed / 1048576, 2), "cleaned": cleaned, "errors": errors[:10]}
+
+
+@tool("find_broken_shortcuts", "Find broken Start Menu/Desktop shortcuts", {}, category="clean")
 def find_broken_shortcuts():
     broken = []
     roots = [

@@ -1,23 +1,24 @@
-// Dex Agent v0.4.0 - floating Command Deck + auto-send loop + YES/NO approval
+// Dex Agent v0.6.0 - fast deck + auto-loop + reload plugins + approvals
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
 const META = {
-  ping:["⚡","core",20], list_commands:["📜","core",120],
+  ping:["⚡","core",20], list_commands:["📜","core",120], reload_plugins:["🔄","core",30],
   read_file:["📄","fs",60], write_file:["✍️","fs",90], list_dir:["📁","fs",50],
   stat_path:["📊","fs",30], delete_folder:["🗑️","fs",40], find_file:["🔎","fs",70],
   zip_folder:["🗜️","fs",40], unzip_file:["📦","fs",40],
-  scan_junk:["🧹","clean",80], disk_report:["💾","clean",120], list_large_files:["📦","clean",70],
+  scan_junk:["🧹","clean",80], clean_junk:["✨","clean",90], find_broken_shortcuts:["🧩","clean",70],
+  disk_report:["💾","clean",120], list_large_files:["📦","clean",70],
   run_shell:["💻","shell",50],
   system_info:["🖥️","sys",90], list_processes:["⚙️","sys",90], list_startup:["🚀","sys",70],
   battery_status:["🔋","sys",30], network_info:["🌐","sys",60], screenshot:["📸","sys",40],
   clipboard_get:["📋","sys",30], clipboard_set:["📋","sys",30], notify:["🔔","sys",20],
-  kill_process:["⛔","sys",30],
+  kill_process:["⛔","sys",30], kill_process_tree:["⛔","sys",30], dns_flush:["🌐","sys",20],
   find_app:["🔎","apps",40], launch_app:["🚀","apps",30], launch_steam_game:["🎮","apps",30],
   open_url:["🌐","apps",20], open_folder:["📂","apps",20], list_apps:["📦","apps",100],
   uninstall_app:["🗑️","apps",40], media_control:["🎵","media",20],
   open_in_vscode:["🧩","dev",20], git_status:["🌿","dev",60], git_commit:["✅","dev",50],
-  git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80],
+  git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80], hello_plugin:["👋","plugin",20],
 };
 
 window.DEX.initBridge = function () {
@@ -31,15 +32,9 @@ window.DEX.initBridge = function () {
   const old = document.getElementById("dex-deck");
   if (old) old.remove();
 
-  let ws = null;
-  let agentMode = false;
-  let autoSend = true;
-  let busy = false;
-  let callsThisTurn = 0;
-  let busyTimer = null;
-  let lastCommandPrompt = "";
-  let lastToolPayload = null;
-  let pendingApproval = null;
+  let ws = null, agentMode = false, autoSend = true, busy = false;
+  let callsThisTurn = 0, busyTimer = null, lastCommandPrompt = "";
+  let lastToolPayload = null, pendingApproval = null;
   const sent = new Set();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
@@ -49,7 +44,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT</span>
+        <span>DEX AGENT v0.6</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -62,11 +57,12 @@ window.DEX.initBridge = function () {
       <div id="dex-hint" style="font-size:10px;color:#8b8b9e;">Run dexagent.bat to start daemon</div>
 
       <div class="dex-row">
-        <button id="dex-auto" class="dex-btn" style="flex:1;background:#1f3a2c;border-color:#2ecc71;color:#2ecc71;">Auto-loop: ON</button>
-        <button id="dex-send" class="dex-btn" style="flex:1;background:#3b3b52;border-color:#ffb86c;color:#ffb86c;">📨 Send to Chat</button>
+        <button id="dex-auto" class="dex-btn" style="flex:1;background:#1f3a2c;border-color:#2ecc71;color:#2ecc71;">Auto: ON</button>
+        <button id="dex-reload" class="dex-btn" title="Reload plugins">🔄</button>
+        <button id="dex-send" class="dex-btn" style="flex:1;background:#3b3b52;border-color:#ffb86c;color:#ffb86c;">📨 Send</button>
         <button id="dex-copy" class="dex-btn" title="Copy prompt">📋</button>
       </div>
-      <div id="dex-pending" style="font-size:10px;color:#ffb86c;display:none;">Pending message ready — press Send to Chat</div>
+      <div id="dex-pending" style="font-size:10px;color:#ffb86c;display:none;">Pending — press Send</div>
 
       <div id="dex-approval" style="display:none;border:1px solid #ffb86c;background:#241a0e;padding:8px;border-radius:8px;font-size:11px;color:#ffd7a1;">
         <div id="dex-approval-reason" style="margin-bottom:6px;"></div>
@@ -85,6 +81,7 @@ window.DEX.initBridge = function () {
       <div class="dex-quick">
         <button data-p="ping the agent">⚡ Ping</button>
         <button data-p="scan junk and tell me how much space I can free">🧹 Scan Junk</button>
+        <button data-p="clean junk and tell me how much was freed">✨ Clean Junk</button>
         <button data-p="show disk report of my user folder">💾 Disk Report</button>
         <button data-p="open GTA San Andreas">🎮 Open GTA</button>
         <button data-p="system info">🖥️ System Info</button>
@@ -93,33 +90,22 @@ window.DEX.initBridge = function () {
     </div>`;
   document.body.appendChild(deck);
 
-  const dot = document.getElementById("dex-dot");
-  const tokIn = document.getElementById("dex-token");
-  const btn = document.getElementById("dex-start");
-  const autoBtn = document.getElementById("dex-auto");
-  const sendBtn = document.getElementById("dex-send");
-  const copyBtn = document.getElementById("dex-copy");
-  const pendingEl = document.getElementById("dex-pending");
-  const approvalBox = document.getElementById("dex-approval");
-  const approvalReason = document.getElementById("dex-approval-reason");
-  const approvalCmd = document.getElementById("dex-approval-cmd");
-  const yesBtn = document.getElementById("dex-approve-yes");
-  const noBtn = document.getElementById("dex-approve-no");
-  const hint = document.getElementById("dex-hint");
-  const feed = document.getElementById("dex-feed");
+  const $ = (id) => document.getElementById(id);
+  const dot = $("dex-dot"), tokIn = $("dex-token"), btn = $("dex-start");
+  const autoBtn = $("dex-auto"), reloadBtn = $("dex-reload"), sendBtn = $("dex-send"), copyBtn = $("dex-copy");
+  const pendingEl = $("dex-pending"), approvalBox = $("dex-approval"), approvalReason = $("dex-approval-reason");
+  const approvalCmd = $("dex-approval-cmd"), yesBtn = $("dex-approve-yes"), noBtn = $("dex-approve-no");
+  const hint = $("dex-hint"), feed = $("dex-feed");
 
-  const hdr = document.getElementById("dex-deck-header");
+  const hdr = $("dex-deck-header");
   let drag = false, ox = 0, oy = 0;
   hdr.addEventListener("mousedown", (e) => {
     if (e.target.tagName === "BUTTON") return;
     drag = true;
     const r = deck.getBoundingClientRect();
-    ox = e.clientX - r.left;
-    oy = e.clientY - r.top;
-    deck.style.right = "auto";
-    deck.style.bottom = "auto";
-    deck.style.left = r.left + "px";
-    deck.style.top = r.top + "px";
+    ox = e.clientX - r.left; oy = e.clientY - r.top;
+    deck.style.right = "auto"; deck.style.bottom = "auto";
+    deck.style.left = r.left + "px"; deck.style.top = r.top + "px";
   });
   window.addEventListener("mousemove", (e) => {
     if (!drag) return;
@@ -128,9 +114,9 @@ window.DEX.initBridge = function () {
   });
   window.addEventListener("mouseup", () => (drag = false));
 
-  document.getElementById("dex-min").addEventListener("click", () => {
+  $("dex-min").addEventListener("click", () => {
     deck.classList.toggle("collapsed");
-    document.getElementById("dex-min").textContent = deck.classList.contains("collapsed") ? "+" : "—";
+    $("dex-min").textContent = deck.classList.contains("collapsed") ? "+" : "—";
   });
 
   function addFeed(t, cls = "") {
@@ -142,9 +128,9 @@ window.DEX.initBridge = function () {
   }
 
   function refresh() {
-    document.getElementById("dex-s-cmds").textContent = stats.cmds;
-    document.getElementById("dex-s-tok").textContent = stats.tokens;
-    document.getElementById("dex-s-blk").textContent = stats.blocked;
+    $("dex-s-cmds").textContent = stats.cmds;
+    $("dex-s-tok").textContent = stats.tokens;
+    $("dex-s-blk").textContent = stats.blocked;
   }
 
   function getTok() { return (tokIn.value || "").trim(); }
@@ -158,10 +144,7 @@ window.DEX.initBridge = function () {
   }
 
   chrome.storage.local.get(["dex_token"], (r) => {
-    if (r.dex_token) {
-      tokIn.value = r.dex_token;
-      if (ws && ws.readyState === 1) setOnline(true);
-    }
+    if (r.dex_token) { tokIn.value = r.dex_token; if (ws && ws.readyState === 1) setOnline(true); }
   });
   tokIn.addEventListener("input", () => {
     chrome.storage.local.set({ dex_token: tokIn.value.trim() });
@@ -173,12 +156,7 @@ window.DEX.initBridge = function () {
     try {
       ws = new WebSocket(DEX_URL);
       ws.onopen = () => setOnline(true);
-      ws.onclose = () => {
-        setOnline(false);
-        ws = null;
-        busy = false;
-        if (busyTimer) clearTimeout(busyTimer);
-      };
+      ws.onclose = () => { setOnline(false); ws = null; busy = false; if (busyTimer) clearTimeout(busyTimer); };
       ws.onerror = () => setOnline(false);
       ws.onmessage = (ev) => {
         try {
@@ -186,22 +164,16 @@ window.DEX.initBridge = function () {
           if (m.type === "tool_result" && m.error === "bad_token") {
             addFeed("✗ token changed — paste new token from CMD", "dex-feed-err");
             chrome.storage.local.remove(["dex_token"]);
-            tokIn.value = "";
-            setOnline(true);
-            busy = false;
+            tokIn.value = ""; setOnline(true); busy = false;
             stagePrompt(defaultContract());
             return;
           }
           if (m.type === "tool_result") onResult(m);
-        } catch (e) {
-          addFeed("bad ws msg", "dex-feed-err");
-        }
+        } catch (e) { addFeed("bad ws msg", "dex-feed-err"); }
       };
-    } catch (e) {
-      setOnline(false);
-    }
+    } catch (e) { setOnline(false); }
   }
-  setInterval(connect, 1500);
+  setInterval(connect, 1000);
   connect();
 
   function editor() {
@@ -215,82 +187,58 @@ window.DEX.initBridge = function () {
 
   function putIntoBox(text) {
     const el = editor();
-    if (!el) {
-      addFeed("editor not found — click chat box", "dex-feed-err");
-      return false;
-    }
-
+    if (!el) { addFeed("editor not found — click chat box", "dex-feed-err"); return false; }
     el.focus();
-
     if (el.tagName === "TEXTAREA") {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
       setter.call(el, text);
       el.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     }
-
     el.focus();
     const range = document.createRange();
     range.selectNodeContents(el);
     const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-
+    sel.removeAllRanges(); sel.addRange(range);
     const dt = new DataTransfer();
     dt.setData("text/plain", text);
-    const pasteEvt = new ClipboardEvent("paste", {
-      bubbles: true,
-      cancelable: true,
-      clipboardData: dt,
-    });
-    el.dispatchEvent(pasteEvt);
-
+    el.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
     setTimeout(() => {
       if (!el.innerText || !el.innerText.includes(text.slice(0, 15))) {
         document.execCommand("insertText", false, text);
         el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }));
       }
-    }, 80);
-
+    }, 60);
     return true;
   }
 
   function clickPageSend() {
     const el = editor();
     if (!el) return false;
-
     const tryClick = () => {
       const sb =
         document.querySelector('button[data-testid="send-button"]') ||
         document.querySelector('button[aria-label*="Send"]') ||
         document.querySelector('div[role="button"][aria-label*="Send"]') ||
         document.querySelector('button[type="submit"]');
-      if (sb && !sb.disabled) {
-        sb.click();
-        return true;
-      }
+      if (sb && !sb.disabled) { sb.click(); return true; }
       return false;
     };
-
     if (tryClick()) return true;
-
     let tries = 0;
     const iv = setInterval(() => {
       tries += 1;
       if (tryClick() || tries >= 10) {
         clearInterval(iv);
-        if (tries >= 10) {
-          el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-        }
+        if (tries >= 10) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
       }
-    }, 150);
-
+    }, 120);
     return true;
   }
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.4]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.6]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -303,32 +251,37 @@ window.DEX.initBridge = function () {
   function stagePrompt(text) {
     lastCommandPrompt = text;
     putIntoBox(text);
-
     if (autoSend) {
       setTimeout(() => {
         const ok = clickPageSend();
         pendingEl.style.display = "none";
-        sendBtn.style.background = "#3b3b52";
-        sendBtn.style.color = "#ffb86c";
-        addFeed(ok ? "📨 auto-sent to chat" : "auto-send failed — press 📨", ok ? "dex-feed-ok" : "dex-feed-err");
-      }, 450);
+        sendBtn.style.background = "#3b3b52"; sendBtn.style.color = "#ffb86c";
+        addFeed(ok ? "📨 auto-sent" : "auto-send failed — press 📨", ok ? "dex-feed-ok" : "dex-feed-err");
+      }, 250);
       return;
     }
-
     pendingEl.style.display = "block";
-    pendingEl.textContent = "Pending message ready — press 📨 Send to Chat";
-    sendBtn.style.background = "#ffb86c";
-    sendBtn.style.color = "#1a1a24";
-    addFeed("📝 prompt placed in chat box — click 📨 Send to Chat", "dex-feed-dry");
+    pendingEl.textContent = "Pending — press 📨 Send";
+    sendBtn.style.background = "#ffb86c"; sendBtn.style.color = "#1a1a24";
+    addFeed("📝 prompt ready — click 📨 Send", "dex-feed-dry");
   }
 
   autoBtn.addEventListener("click", () => {
     autoSend = !autoSend;
-    autoBtn.textContent = autoSend ? "Auto-loop: ON" : "Auto-loop: OFF";
+    autoBtn.textContent = autoSend ? "Auto: ON" : "Auto: OFF";
     autoBtn.style.background = autoSend ? "#1f3a2c" : "#3b2a1f";
     autoBtn.style.borderColor = autoSend ? "#2ecc71" : "#ffb86c";
     autoBtn.style.color = autoSend ? "#2ecc71" : "#ffb86c";
-    addFeed(autoSend ? "Auto-loop ON" : "Auto-loop OFF (manual Send)", "dex-feed-ok");
+    addFeed(autoSend ? "Auto-loop ON" : "Auto-loop OFF", "dex-feed-ok");
+  });
+
+  reloadBtn.addEventListener("click", () => {
+    if (!ws || ws.readyState !== 1) return;
+    addFeed("🔄 reload_plugins...", "");
+    ws.send(JSON.stringify({
+      type: "tool_call", id: "plug-" + Date.now(), token: getTok(),
+      tool: "reload_plugins", args: {}, reason: "manual reload from deck",
+    }));
   });
 
   sendBtn.addEventListener("click", () => {
@@ -338,46 +291,34 @@ window.DEX.initBridge = function () {
     setTimeout(() => {
       const ok = clickPageSend();
       pendingEl.style.display = "none";
-      sendBtn.style.background = "#3b3b52";
-      sendBtn.style.color = "#ffb86c";
-      addFeed(ok ? "📨 sent to chat" : "send failed", ok ? "dex-feed-ok" : "dex-feed-err");
-    }, 650);
+      sendBtn.style.background = "#3b3b52"; sendBtn.style.color = "#ffb86c";
+      addFeed(ok ? "📨 sent" : "send failed", ok ? "dex-feed-ok" : "dex-feed-err");
+    }, 450);
   });
 
   copyBtn.addEventListener("click", () => {
     const text = lastCommandPrompt || defaultContract();
-    navigator.clipboard.writeText(text).then(() => addFeed("copied prompt", "dex-feed-ok"));
+    navigator.clipboard.writeText(text).then(() => addFeed("copied", "dex-feed-ok"));
   });
 
   yesBtn.addEventListener("click", () => {
     if (!pendingApproval) return;
     const m = pendingApproval;
-    pendingApproval = null;
-    approvalBox.style.display = "none";
-    busy = true;
-    addFeed("✔ approved by user — running...", "dex-feed-ok");
-
+    pendingApproval = null; approvalBox.style.display = "none"; busy = true;
+    addFeed("✔ approved — running...", "dex-feed-ok");
     const payload = lastToolPayload || { tool: m.tool, args: {} };
     ws.send(JSON.stringify({
-      type: "approve",
-      id: String(Date.now()),
-      token: getTok(),
-      tool: payload.tool,
-      args: payload.args || {},
+      type: "approve", id: String(Date.now()), token: getTok(),
+      tool: payload.tool, args: payload.args || {},
     }));
-
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => {
-      busy = false;
-      addFeed("timeout waiting result", "dex-feed-err");
-    }, 30000);
+    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
   });
 
   noBtn.addEventListener("click", () => {
-    pendingApproval = null;
-    approvalBox.style.display = "none";
-    addFeed("✘ denied by user", "dex-feed-err");
-    stagePrompt(`[DEX RESULT] {"ok":false,"error":"user_denied","message":"User clicked NO on approval"}\nDo NOT retry this command. Ask the user what to do next.`);
+    pendingApproval = null; approvalBox.style.display = "none";
+    addFeed("✘ denied", "dex-feed-err");
+    stagePrompt('[DEX RESULT] {"ok":false,"error":"user_denied"}\nDo NOT retry. Ask user what to do next.');
   });
 
   btn.addEventListener("click", () => {
@@ -385,52 +326,27 @@ window.DEX.initBridge = function () {
     btn.textContent = agentMode ? "Stop" : "Start";
     btn.className = "dex-btn " + (agentMode ? "stop" : "primary");
     addFeed(agentMode ? "Agent Mode ON" : "Agent Mode OFF", "dex-feed-ok");
-
     if (agentMode) {
-      callsThisTurn = 0;
-      sent.clear();
-
-      if (!ws || ws.readyState !== 1) {
-        addFeed("ws not ready", "dex-feed-err");
-        stagePrompt(defaultContract());
-        return;
-      }
+      callsThisTurn = 0; sent.clear();
+      if (!ws || ws.readyState !== 1) { addFeed("ws not ready", "dex-feed-err"); stagePrompt(defaultContract()); return; }
       const token = getTok();
-      if (!token) {
-        addFeed("no token set", "dex-feed-err");
-        stagePrompt(defaultContract());
-        return;
-      }
-
+      if (!token) { addFeed("no token", "dex-feed-err"); stagePrompt(defaultContract()); return; }
       addFeed("📜 -> list_commands (auto)", "");
       busy = true;
       ws.send(JSON.stringify({
-        type: "tool_call",
-        id: "start-" + Date.now(),
-        token,
-        tool: "list_commands",
-        args: {},
-        reason: "auto handshake on Start",
+        type: "tool_call", id: "start-" + Date.now(), token,
+        tool: "list_commands", args: {}, reason: "auto handshake",
       }));
-
       setTimeout(() => {
-        if (busy) {
-          addFeed("no reply from daemon — fallback prompt staged", "dex-feed-err");
-          busy = false;
-          stagePrompt(defaultContract());
-        }
-      }, 3000);
+        if (busy) { addFeed("no reply — fallback", "dex-feed-err"); busy = false; stagePrompt(defaultContract()); }
+      }, 2500);
     }
   });
 
   deck.querySelectorAll(".dex-quick button").forEach((b) => {
     b.addEventListener("click", () => {
-      if (!agentMode) {
-        addFeed("start agent first", "dex-feed-err");
-        return;
-      }
-      callsThisTurn = 0;
-      stagePrompt(b.dataset.p);
+      if (!agentMode) { addFeed("start agent first", "dex-feed-err"); return; }
+      callsThisTurn = 0; stagePrompt(b.dataset.p);
     });
   });
 
@@ -442,42 +358,25 @@ window.DEX.initBridge = function () {
 
   function sendTool(obj) {
     const token = getTok();
-    if (!token) { addFeed("no token set", "dex-feed-err"); busy = false; return; }
+    if (!token) { addFeed("no token", "dex-feed-err"); busy = false; return; }
     const meta = META[obj.tool] || ["🔧", "core", 40];
     addFeed(`${meta[0]} -> ${obj.tool}`, "");
-
-    if (!ws || ws.readyState !== 1) {
-      addFeed("ws closed, retrying...", "dex-feed-err");
-      busy = false;
-      return;
-    }
-
+    if (!ws || ws.readyState !== 1) { addFeed("ws closed", "dex-feed-err"); busy = false; return; }
     lastToolPayload = { tool: obj.tool, args: obj.args || {} };
-
     ws.send(JSON.stringify({
-      type: "tool_call",
-      id: String(Date.now()),
-      token,
-      tool: obj.tool,
-      args: obj.args || {},
-      reason: obj.reason || "",
+      type: "tool_call", id: String(Date.now()), token,
+      tool: obj.tool, args: obj.args || {}, reason: obj.reason || "",
     }));
-
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => {
-      busy = false;
-      addFeed("timeout waiting result", "dex-feed-err");
-    }, 30000);
+    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
   }
 
   function onResult(m) {
     busy = false;
     if (busyTimer) clearTimeout(busyTimer);
-
     const meta = META[m.tool] || ["🔧", "core", 40];
     const est = meta[2] + Math.ceil(JSON.stringify(m).length / 4);
-    stats.tokens += est;
-    stats.cmds += 1;
+    stats.tokens += est; stats.cmds += 1;
 
     if (m.needs_approval) {
       addFeed(`⚠ approval needed: ${m.reason || "allow?"}`, "dex-feed-dry");
@@ -494,7 +393,7 @@ window.DEX.initBridge = function () {
       stats.blocked += 1;
       addFeed(`✗ ${m.error || (m.data && m.data.error) || "blocked"}`, "dex-feed-err");
       refresh();
-      stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nIf the command failed or was blocked, fix args or use launch_app / open_folder instead of run_shell. Do NOT web search.`);
+      stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nIf failed, fix args or use launch_app/open_folder. Do NOT web search.`);
       return;
     }
 
@@ -502,28 +401,23 @@ window.DEX.initBridge = function () {
       addFeed(`✓ ${m.data.count} commands loaded (~${est} tok)`, "dex-feed-ok");
       const cmds = m.data.commands || [];
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
-
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.4 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.6 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
         summary,
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
-        "- Do NOT web search unless the user explicitly asks.",
-        "- To run a command, reply with ONE ```dex block:",
+        "- Do NOT web search unless asked.",
+        "- Reply with ONE ```dex block to run a tool:",
         "```dex",
         '{"tool":"<name>","args":{...},"reason":"<short why>"}',
         "```",
-        "- Wait for [DEX RESULT] before next tool.",
-        "- Max 15 tool calls per request.",
+        "- Wait for [DEX RESULT]. Max 15 calls per request.",
         "",
-        `Reply now with exactly: 'Connected to Dex Agent. I can see ${cmds.length} commands. I'm ready to work on your computer — what do you want me to do?'`
+        `Reply now exactly: 'Connected to Dex Agent. I can see ${cmds.length} commands. I'm ready to work on your computer — what do you want me to do?'`
       ].join("\n");
-
-      refresh();
-      stagePrompt(msg);
-      return;
+      refresh(); stagePrompt(msg); return;
     }
 
     addFeed(`✓ result ok (~${est} tok)`, "dex-feed-ok");
@@ -534,20 +428,16 @@ window.DEX.initBridge = function () {
   new MutationObserver(() => {
     if (!agentMode || busy || !ws || ws.readyState !== 1 || callsThisTurn >= 15) return;
     if (!getTok()) return;
-
     for (const el of document.querySelectorAll("pre code, pre, code")) {
       const txt = (el.innerText || el.textContent || "").trim();
       if (!txt || !txt.includes('"tool"') || txt.length > 500) continue;
-
       const clean = txt.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
       try {
         const obj = JSON.parse(clean);
         if (obj && obj.tool) {
           const h = hash(clean);
           if (sent.has(h)) continue;
-          sent.add(h);
-          busy = true;
-          callsThisTurn += 1;
+          sent.add(h); busy = true; callsThisTurn += 1;
           sendTool(obj);
           return;
         }
