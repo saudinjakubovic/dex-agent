@@ -1,4 +1,4 @@
-// Dex Agent v0.8.1 - NO call cap, full queue, debounced observer, ALWAYS approval
+// Dex Agent v0.8.4 - strips big base64 from chat result, truncates >5500, inline vision in deck, no call cap
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -33,7 +33,6 @@ const META = {
   screenshot_region:["📸","vision",80], screen_ocr:["🔍","vision",150],
   find_text_on_screen:["🎯","vision",150], click_text:["🖱️","vision",60],
   type_into_field:["⌨️","vision",60], verify_click:["✅","vision",80], wait_for_text:["⏳","vision",40],
-
 };
 
 window.DEX.initBridge = function () {
@@ -70,7 +69,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.8.3</span>
+        <span>DEX AGENT v0.8.4</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -114,6 +113,8 @@ window.DEX.initBridge = function () {
         <button data-p="system info">🖥️ System Info</button>
         <button data-p="search the web for a safe download of rzl trainer for gta san andreas, check url safety, download to quarantine and scan with defender">⬇ Safe Download</button>
         <button data-p="check what windows are open">🪟 Windows</button>
+        <button data-p="capture the screen and tell me what is on it">👁 Vision</button>
+        <button data-p="find the Install button on screen and click it">🎯 Click Text</button>
       </div>
       <div id="dex-feed"></div>
     </div>`;
@@ -267,7 +268,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.8.3]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.8.4]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -456,6 +457,34 @@ window.DEX.initBridge = function () {
     const est = meta[2] + Math.ceil(JSON.stringify(m).length / 4);
     stats.tokens += est; stats.cmds += 1;
 
+    let sendObj = m;
+    if (m.tool === "capture_screen_vision" && m.data && m.data.data_url) {
+      addFeed("👁️ screen captured (vision) — see image in deck", "dex-feed-ok");
+      const img = document.createElement("img");
+      img.src = m.data.data_url;
+      img.style.width = "100%";
+      img.style.borderRadius = "6px";
+      img.style.marginTop = "4px";
+      feed.appendChild(img);
+      feed.scrollTop = feed.scrollHeight;
+      sendObj = {
+        type: m.type, id: m.id, tool: m.tool, ok: m.ok, dry_run: m.dry_run, duration_ms: m.duration_ms,
+        data: {
+          ok: true,
+          width: m.data.width,
+          height: m.data.height,
+          cursor: m.data.cursor,
+          ocr_sample: m.data.ocr_sample || "",
+          note: "image shown in deck; use find_text_on_screen for exact (x,y)"
+        }
+      };
+    }
+
+    let jsonStr = JSON.stringify(sendObj);
+    if (jsonStr.length > 5500) {
+      jsonStr = jsonStr.slice(0, 5500) + '…[truncated]" }';
+    }
+
     if (m.needs_approval) {
       addFeed(`⚠ approval needed: ${m.reason || "allow?"}`, "dex-feed-dry");
       approvalBox.style.display = "block";
@@ -472,26 +501,15 @@ window.DEX.initBridge = function () {
       addFeed(`✗ ${m.error || (m.data && m.data.error) || "blocked"}`, "dex-feed-err");
       refresh();
       if (toolQueue.length > 0) { drainQueue(); return; }
-      stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nIf failed, fix args or use launch_app/open_folder. Do NOT web search.`);
+      stagePrompt(`[DEX RESULT] ${jsonStr}\nIf failed, fix args or use launch_app/open_folder. Do NOT web search.`);
       return;
     }
 
-    if (m.tool === "capture_screen_vision" && m.data && m.data.data_url) {
-      addFeed("👁️ screen captured (vision) — see image in deck", "dex-feed-ok");
-      const img = document.createElement("img");
-      img.src = m.data.data_url;
-      img.style.width = "100%";
-      img.style.borderRadius = "6px";
-      img.style.marginTop = "4px";
-      feed.appendChild(img);
-      feed.scrollTop = feed.scrollHeight;
-    }
-    if (m.tool === "find_text_on_screen" && m.data && m.data.best) {
-      addFeed(`🎯 found "${m.data.best.word}" @ (${m.data.best.x}, ${m.data.best.y})`, "dex-feed-ok");
-    }
     if (m.tool === "download_file" && m.data) {
       const d = m.data;
       addFeed(`⬇ downloaded ${d.filename || ""} (${d.size_mb || 0} MB) · Defender: ${d.defender || "?"} · safe=${d.safe}`, d.safe ? "dex-feed-ok" : "dex-feed-err");
+    } else if (m.tool === "find_text_on_screen" && m.data && m.data.best) {
+      addFeed(`🎯 found "${m.data.best.word}" @ (${m.data.best.x}, ${m.data.best.y})`, "dex-feed-ok");
     } else if (m.dry_run) {
       addFeed("↻ dry-run ok (not executed)", "dex-feed-dry");
     } else if (m.tool === "list_commands" && m.data) {
@@ -515,7 +533,7 @@ window.DEX.initBridge = function () {
       const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.8.3 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.8.4 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",
@@ -532,7 +550,7 @@ window.DEX.initBridge = function () {
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
         "- Before web downloads: check_url_safety, then download_file.",
-        "- For UI automation: never click blind. Use find_text_on_screen {\"text\":\"...\"} -> get (x,y), or click_text {\"text\":\"...\"}, or capture_screen_vision {} for screenshot.",
+        "- For UI automation: never click blind. Use find_text_on_screen {\"text\":\"...\"} -> get (x,y), or click_text {\"text\":\"...\"}, or capture_screen_vision {} for screenshot + ocr_sample.",
         "- Reply with ONE dex JSON block to run a tool:",
         '{"tool":"<name>","args":{...},"reason":"<short why>"}',
         "- Wait for [DEX RESULT].",
@@ -544,7 +562,7 @@ window.DEX.initBridge = function () {
       return;
     }
 
-    stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nContinue with Dex tools only. Do NOT web search.`);
+    stagePrompt(`[DEX RESULT] ${jsonStr}\nContinue with Dex tools only. Do NOT web search.`);
   }
 
   function isStreaming() {

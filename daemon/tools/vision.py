@@ -1,4 +1,4 @@
-"""Dex Agent v0.8.3 - screen vision + Windows OCR + find_text/click_text/verify + UI automation."""
+"""Dex Agent v0.8.4 - screen vision + Windows OCR + find_text/click_text/verify + ocr_sample."""
 import base64
 import ctypes
 import io
@@ -91,7 +91,7 @@ def cursor_position():
     return {"ok": True, "x": x, "y": y}
 
 
-@tool("capture_screen_vision", "Take screenshot and return base64 JPEG + cursor + dimensions", {"max_width": "number?", "region": "array?"}, category="vision")
+@tool("capture_screen_vision", "Screenshot + base64 JPEG + cursor + OCR text sample", {"max_width": "number?", "region": "array?"}, category="vision")
 def capture_screen_vision(max_width=1280, region=None):
     ts = int(time.time())
     path = SHOTS / f"vision_{ts}.png"
@@ -105,12 +105,26 @@ def capture_screen_vision(max_width=1280, region=None):
             img.convert("RGB").save(buf, format="JPEG", quality=75)
             b64 = base64.b64encode(buf.getvalue()).decode()
             cx, cy = _cursor()
-            return {"ok": True, "width": img.width, "height": img.height, "cursor": {"x": cx, "y": cy}, "image_b64": b64, "data_url": "data:image/jpeg;base64," + b64}
+            try:
+                boxes = _ocr_boxes()
+                ocr_sample = " ".join(b["word"] for b in boxes[:80])[:1500]
+            except Exception:
+                ocr_sample = ""
+            return {
+                "ok": True,
+                "width": img.width,
+                "height": img.height,
+                "cursor": {"x": cx, "y": cy},
+                "ocr_sample": ocr_sample,
+                "image_b64": b64,
+                "data_url": "data:image/jpeg;base64," + b64,
+                "note": "deck shows image; AI gets ocr_sample + cursor; use find_text_on_screen for exact (x,y).",
+            }
         else:
             _grab_ps(str(path), region)
             b64 = base64.b64encode(Path(path).read_bytes()).decode()
             cx, cy = _cursor()
-            return {"ok": True, "image_b64": b64, "data_url": "data:image/png;base64," + b64, "cursor": {"x": cx, "y": cy}}
+            return {"ok": True, "image_b64": b64, "data_url": "data:image/png;base64," + b64, "cursor": {"x": cx, "y": cy}, "ocr_sample": ""}
     except Exception as e:
         return {"ok": False, "error": str(e)}
 
@@ -131,7 +145,7 @@ def screenshot_region(x1, y1, x2, y2):
         return {"ok": False, "error": str(e)}
 
 
-@tool("screen_ocr", "Run Windows OCR on screen and return all recognized words", {}, category="vision")
+@tool("screen_ocr", "Run Windows OCR on screen and return recognized words + boxes", {}, category="vision")
 def screen_ocr():
     try:
         boxes = _ocr_boxes()
