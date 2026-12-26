@@ -1,31 +1,12 @@
-"""Dex Agent - tool registry."""
-import importlib
-import pkgutil
+import importlib, pkgutil
 from pathlib import Path
-
-_REGISTRY = {}
-
-
-def tool(name, description="", params=None, destructive=False):
-    def deco(fn):
-        _REGISTRY[name] = {
-            "name": name,
-            "description": description,
-            "params": params or {},
-            "destructive": destructive,
-            "fn": fn,
-        }
-        return fn
-    return deco
-
-
-def get(name): return _REGISTRY.get(name)
-def all_tools(): return dict(_REGISTRY)
-def list_names(): return sorted(_REGISTRY.keys())
-
-
+R = {}
+def tool(name, description="", params=None, destructive=False, category="core"):
+    def d(fn): R[name] = {"name":name,"description":description,"params":params or {},"destructive":destructive,"category":category,"fn":fn}; return fn
+    return d
+def get(n): return R.get(n)
+def list_names(): return sorted(R.keys())
 def load_all():
-    here = Path(__file__).parent / "tools"
-    for mod in pkgutil.iter_modules([str(here)]):
-        importlib.import_module(f"tools.{mod.name}")
+    for m in pkgutil.iter_modules([str(Path(__file__).parent/"tools")]):
+        importlib.import_module(f"tools.{m.name}")
     return list_names()

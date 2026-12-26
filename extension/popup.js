@@ -1,1 +1,1 @@
-console.log('Dex Agent popup');
+console.log('Dex Agent v0.2');
