@@ -1,0 +1,8 @@
+#dex-sidebar {
+  position: fixed; left: 0; top: 80px; width: 220px;
+  background: #111; color: #eee; font-family: monospace;
+  border-right: 1px solid #333; padding: 12px; z-index: 99999;
+}
+#dex-sidebar .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
+#dex-sidebar .offline { background:#e33; }
+#dex-sidebar .online { background:#3e3; }
