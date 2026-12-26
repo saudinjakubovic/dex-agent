@@ -1,4 +1,4 @@
-"""Dex Agent v0.6.1 - fast daemon with plugin hot-reload + arg sanitizer + approval."""
+"""Dex Agent v0.6.2 - fast daemon with plugin hot-reload, sanitizer, approval bypass."""
 import asyncio
 import inspect
 import json
@@ -44,9 +44,11 @@ def sanitize_args(fn, args):
         return {}
     if "args" in args and isinstance(args["args"], dict) and len(args) <= 2:
         args = args["args"]
+
     sig = inspect.signature(fn)
     valid = set(sig.parameters.keys())
     accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
     clean = {}
     for k, v in args.items():
         if k in valid:
@@ -127,7 +129,7 @@ async def run_tool(ws, msg):
 
     args = sanitize_args(t["fn"], raw_args)
 
-    # If destructive and not approved yet -> ask YES/NO unless caller explicitly asked dry_run=True
+    # Destructive + not approved + not dry-run -> ask YES/NO
     if t["destructive"] and not dry and not approved:
         log(f"-> NEEDS APPROVAL for {name}", Y)
         d = DBI.log(name, args, False, False, error="needs_approval", result={"action": name, "args": args})
@@ -142,8 +144,12 @@ async def run_tool(ws, msg):
 
     t0 = time.time()
     try:
-        res = await asyncio.get_event_loop().run_in_executor(None, lambda: t["fn"](**args))
-        ok, err = True, None
+        guard.set_approved(approved)
+        try:
+            res = await asyncio.get_event_loop().run_in_executor(None, lambda: t["fn"](**args))
+            ok, err = True, None
+        finally:
+            guard.set_approved(False)
     except guard.NeedsApproval as e:
         log(f"-> NEEDS APPROVAL: {e.cmd}", Y)
         d = DBI.log(name, args, False, dry, error="needs_approval", result={"cmd": e.cmd})

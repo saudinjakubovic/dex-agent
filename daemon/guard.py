@@ -1,4 +1,4 @@
-"""Dex Agent v0.3.1 - guard. Hardblocks system paths, asks YES/NO for anything else."""
+"""Dex Agent v0.6.2 - guard. System hardblocks + YES/NO approval (no loops)."""
 import os
 import re
 from pathlib import Path
@@ -17,6 +17,14 @@ class NeedsApproval(Exception):
         super().__init__(message)
         self.message = message
         self.cmd = cmd
+
+
+APPROVED_ONCE = False
+
+
+def set_approved(val: bool):
+    global APPROVED_ONCE
+    APPROVED_ONCE = val
 
 
 HARD_BLOCKED_ENV = [
@@ -190,10 +198,12 @@ def guard_shell(cmd):
         if re.search(pat, cmd, re.IGNORECASE):
             raise GuardError("command_blocked", f"blocked pattern: {pat}")
 
-    # 3. Not on allowlist -> ask user YES / NO
+    # 3. Not on allowlist -> ask user YES / NO, unless user already approved this run
     first = cmd.strip().split()[0].lower().strip('"').strip("'")
     base = os.path.basename(first)
     if first not in SHELL_ALLOWLIST and base not in SHELL_ALLOWLIST:
+        if APPROVED_ONCE:
+            return True
         raise NeedsApproval(f"'{first}' is not on the allowlist - allow this command?", cmd)
 
     return True
