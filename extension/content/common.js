@@ -1,4 +1,4 @@
-// Dex Agent v1.0.0 - clean deck UI, 6 useful quick actions, tabs, clipboard token paste
+// Dex Agent v1.0.2 - clean full common.js (force first dex JSON block, 7 hosts, no call cap)
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -186,7 +186,6 @@ window.DEX.initBridge = function () {
     $("dex-s-cmds").textContent = stats.cmds;
     $("dex-s-tok").textContent = stats.tokens;
     $("dex-s-blk").textContent = stats.blocked;
-    if (statsView && statsView.style.display !== "none") refreshStatsView();
   }
 
   function refreshStatsView() {
@@ -207,15 +206,14 @@ window.DEX.initBridge = function () {
 
   function refreshDocsView() {
     docsView.textContent =
-      "Dex Agent v1.0.0\n\n" +
-      "1. Start dexagent.bat → token auto-copies.\n" +
+      "Dex Agent v1.0.2\n\n" +
+      "1. Start dexagent.bat -> token auto-copies.\n" +
       "2. Paste token in deck, click Start.\n" +
       "3. Ask AI in natural language.\n\n" +
       "Safety:\n" +
       "- System paths hard-blocked forever.\n" +
       "- Destructive tools ask YES / ALWAYS / NO.\n" +
-      "- click_safe refuses Cancel/Purchase/Delete near cursor.\n\n" +
-      "Docs: docs/commands.md · docs/plugins.md · docs/security.md · docs/vision.md";
+      "- click_safe refuses Cancel/Purchase/Delete near cursor.";
   }
 
   function setTab(which) {
@@ -262,7 +260,7 @@ window.DEX.initBridge = function () {
         try {
           const m = JSON.parse(ev.data);
           if (m.type === "tool_result" && m.error === "bad_token") {
-            addFeed("✗ token changed — paste new token from CMD (auto-copied)", "dex-feed-err");
+            addFeed("✗ token changed — paste new token (auto-copied from CMD)", "dex-feed-err");
             chrome.storage.local.remove(["dex_token"]);
             tokIn.value = ""; setOnline(true); busy = false;
             stagePrompt(defaultContract());
@@ -344,7 +342,7 @@ window.DEX.initBridge = function () {
       '{"tool":"list_commands","args":{},"reason":"startup"}',
       "```"
     ].join("\n");
-  }}
+  }
 
   function playApprovalSound() {
     if (!soundOn) return;
@@ -644,7 +642,7 @@ window.DEX.initBridge = function () {
       const coreSummary = coreTools.slice(0, 25).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "Command list loaded by the user's local script: " + total + " commands across " + Object.keys(cats).length + " categories.",
+        `Command list loaded by the user's local script: ${total} commands across ${Object.keys(cats).length} categories.`,
         "",
         "CATEGORY INDEX:",
         catLines || "(no categories)",
@@ -660,9 +658,8 @@ window.DEX.initBridge = function () {
         "```",
         "Wait for a message starting with [DEX RESULT], then continue.",
         "",
-        "Now reply with exactly: 'Connected to Dex Agent. I can see " + total + " commands in " + Object.keys(cats).length + " categories. What do you want me to do?'"
+        `Now reply with exactly: 'Connected to Dex Agent. I can see ${total} commands in ${Object.keys(cats).length} categories. What do you want me to do?'`
       ].join("\n");
-
       stagePrompt(msg);
       return;
     }
