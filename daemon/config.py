@@ -26,7 +26,7 @@ DEFAULTS = {
 
 
 def _load():
-    cp = configparser.ConfigParser()
+    cp = configparser.ConfigParser(interpolation=None)
     if INI_PATH.exists():
         cp.read(INI_PATH, encoding="utf-8")
     else:
@@ -63,7 +63,9 @@ class Config:
     def token(self): return self._cp["daemon"]["token"]
 
     @property
-    def db_path(self): return self._cp["daemon"]["db_path"]
+    def db_path(self):
+        raw = self._cp["daemon"]["db_path"]
+        return str(Path(os.path.expandvars(raw)))
 
     @property
     def hardblock(self): return self._cp["guard"].getboolean("hardblock_system")
