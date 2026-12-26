@@ -1,4 +1,4 @@
-// Dex Agent v0.7.0 - 60+ commands, safe download, Defender verdict, ALWAYS approval
+// Dex Agent v0.7.2 - clean full common.js (debounced observer, big scripts, ALWAYS approval, 60+ tools)
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -45,6 +45,7 @@ window.DEX.initBridge = function () {
   let lastToolPayload = null, pendingApproval = null;
   const toolQueue = [];
   const sent = new Set();
+  const scannedEls = new WeakSet();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
   const alwaysApproved = new Set();
@@ -62,7 +63,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.7.2.2</span>
+        <span>DEX AGENT v0.7.2</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -393,6 +394,19 @@ window.DEX.initBridge = function () {
     return String(h);
   }
 
+  function parseDexJson(raw) {
+    let s = (raw || "").trim();
+    s = s.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
+    if (!s.startsWith("{")) return null;
+    try { return JSON.parse(s); } catch (e) {}
+    try { return JSON.parse(s.replace(/\r?\n/g, "\\n")); } catch (e) {}
+    try {
+      const fixed = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\r?\n/g, "\\n");
+      return JSON.parse(fixed);
+    } catch (e) {}
+    return null;
+  }
+
   function drainQueue() {
     if (busy || !agentMode || !ws || ws.readyState !== 1) return;
     if (toolQueue.length === 0) return;
@@ -497,23 +511,6 @@ window.DEX.initBridge = function () {
     stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nContinue with Dex tools only. Do NOT web search.`);
   }
 
-
-  function parseDexJson(raw) {
-    let s = (raw || "").trim();
-    s = s.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
-    if (!s.startsWith("{")) return null;
-    try { return JSON.parse(s); } catch (e) {}
-    try { return JSON.parse(s.replace(/\r?\n/g, "\\n")); } catch (e) {}
-    try {
-      const fixed = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\r?\n/g, "\\n");
-      return JSON.parse(fixed);
-    } catch (e) {}
-    return null;
-  }
-
-  const scannedEls = new WeakSet();
-  let debounceTimer = null;
-
   function isStreaming() {
     return !!(
       document.querySelector('button[data-testid="stop-button"]') ||
@@ -554,11 +551,11 @@ window.DEX.initBridge = function () {
     drainQueue();
   }
 
+  let debounceTimer = null;
   function scheduleScan() {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(scanBlocks, 250);
   }
 
-  new MutationObserver(scheduleScan)
-  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, characterData: true });
 };
