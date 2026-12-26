@@ -1,4 +1,4 @@
-// Dex Agent v0.7.2 - clean full common.js (debounced observer, big scripts, ALWAYS approval, 60+ tools)
+// Dex Agent v0.8.1 - NO call cap, full queue, debounced observer, ALWAYS approval
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -27,20 +27,12 @@ const META = {
   list_env_vars:["🌿","sys",120], recent_files:["🕒","fs",90], add_startup:["🚀","sys",30],
   remove_startup:["🚀","sys",30], file_hash:["🔐","fs",40], ping_host:["📡","sys",40],
   port_check:["🔌","sys",30], public_ip:["🌍","sys",20],
-  netstat_ports:["🔌","net",80], arp_table:["📡","net",70], dns_lookup:["🌐","net",30],
-  traceroute:["🧭","net",80], download_speed:["⚡","net",40], who_is_on_wifi:["📶","net",90],
-  gpu_info:["🎮","sys",70], motherboard_info:["🧩","sys",60], installed_ram:["🧠","sys",70],
-  monitor_info:["🖥️","sys",60], time_zone:["🕒","sys",20], pc_uptime:["⏱️","sys",20],
-  windows_update_status:["🪟","sys",90], windows_version:["🪟","sys",40], event_log_errors:["⚠️","sys",120],
-  search_text_in_files:["🔍","fs",100], replace_text_in_file:["✏️","fs",60], head_file:["📄","fs",40],
-  tail_file:["📄","fs",40], count_lines:["🔢","fs",20], file_info:["📊","fs",30],
-  list_drives:["💽","sys",60], free_space_per_drive:["💽","sys",60], copy_path:["📋","fs",40],
-  move_path:["📦","fs",40], create_shortcut:["🔗","fs",30], open_with_default:["📂","apps",20],
   get_screen_resolution:["🖥️","sys",10], mouse_move:["🖱️","ui",10], mouse_click:["🖱️","ui",10],
-  type_text:["⌨️","ui",20], send_keys:["⌨️","ui",20], minimize_all:["🪟","ui",10],
-  show_desktop:["🪟","ui",10], set_wallpaper:["🖼️","ui",20],
-  process_details:["🔎","sys",60], open_task_manager:["📊","sys",10],
-  open_device_manager:["🔧","sys",10], open_control_panel:["⚙️","sys",10], open_settings:["⚙️","sys",10],
+  type_text:["⌨️","ui",20], send_keys:["⌨️","ui",20],
+  cursor_position:["🖱️","vision",10], capture_screen_vision:["👁️","vision",200],
+  screenshot_region:["📸","vision",80], screen_ocr:["🔍","vision",150],
+  find_text_on_screen:["🎯","vision",150], click_text:["🖱️","vision",60],
+  type_into_field:["⌨️","vision",60], verify_click:["✅","vision",80], wait_for_text:["⏳","vision",40],
 
 };
 
@@ -56,7 +48,7 @@ window.DEX.initBridge = function () {
   if (old) old.remove();
 
   let ws = null, agentMode = false, autoSend = true, busy = false;
-  let callsThisTurn = 0, busyTimer = null, lastCommandPrompt = "";
+  let busyTimer = null, lastCommandPrompt = "";
   let lastToolPayload = null, pendingApproval = null;
   const toolQueue = [];
   const sent = new Set();
@@ -78,7 +70,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.8.0</span>
+        <span>DEX AGENT v0.8.3</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -275,7 +267,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.8.0]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.8.3]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -380,7 +372,7 @@ window.DEX.initBridge = function () {
     btn.className = "dex-btn " + (agentMode ? "stop" : "primary");
     addFeed(agentMode ? "Agent Mode ON" : "Agent Mode OFF", "dex-feed-ok");
     if (agentMode) {
-      callsThisTurn = 0; sent.clear(); toolQueue.length = 0;
+      sent.clear(); toolQueue.length = 0;
       if (!ws || ws.readyState !== 1) { addFeed("ws not ready", "dex-feed-err"); stagePrompt(defaultContract()); return; }
       const token = getTok();
       if (!token) { addFeed("no token", "dex-feed-err"); stagePrompt(defaultContract()); return; }
@@ -399,7 +391,7 @@ window.DEX.initBridge = function () {
   deck.querySelectorAll(".dex-quick button").forEach((b) => {
     b.addEventListener("click", () => {
       if (!agentMode) { addFeed("start agent first", "dex-feed-err"); return; }
-      callsThisTurn = 0; stagePrompt(b.dataset.p);
+      stagePrompt(b.dataset.p);
     });
   });
 
@@ -410,9 +402,10 @@ window.DEX.initBridge = function () {
   }
 
   function parseDexJson(raw) {
-    let s = (raw || "").trim();
+    let s = (raw || "").replace(/\u200b/g, "").replace(/[\u2028\u2029]/g, "\n").trim();
     s = s.replace(/^```dex\s*/i, "").replace(/```$/g, "").trim();
-    if (!s.startsWith("{")) return null;
+    const a = s.indexOf("{"), b = s.lastIndexOf("}");
+    if (a !== -1 && b > a) s = s.slice(a, b + 1);
     try { return JSON.parse(s); } catch (e) {}
     try { return JSON.parse(s.replace(/\r?\n/g, "\\n")); } catch (e) {}
     try {
@@ -425,10 +418,8 @@ window.DEX.initBridge = function () {
   function drainQueue() {
     if (busy || !agentMode || !ws || ws.readyState !== 1) return;
     if (toolQueue.length === 0) return;
-    if (callsThisTurn >= 15) { addFeed("max 15 calls reached", "dex-feed-err"); return; }
     const next = toolQueue.shift();
     busy = true;
-    callsThisTurn += 1;
     sendTool(next);
   }
 
@@ -451,7 +442,11 @@ window.DEX.initBridge = function () {
 
     ws.send(JSON.stringify(payload));
     if (busyTimer) clearTimeout(busyTimer);
-    busyTimer = setTimeout(() => { busy = false; addFeed("daemon silent 12s — reset", "dex-feed-err"); if (toolQueue.length > 0) drainQueue(); }, 12000);
+    busyTimer = setTimeout(() => {
+      busy = false;
+      addFeed("daemon silent 12s — reset", "dex-feed-err");
+      if (toolQueue.length > 0) drainQueue();
+    }, 12000);
   }
 
   function onResult(m) {
@@ -481,13 +476,26 @@ window.DEX.initBridge = function () {
       return;
     }
 
+    if (m.tool === "capture_screen_vision" && m.data && m.data.data_url) {
+      addFeed("👁️ screen captured (vision) — see image in deck", "dex-feed-ok");
+      const img = document.createElement("img");
+      img.src = m.data.data_url;
+      img.style.width = "100%";
+      img.style.borderRadius = "6px";
+      img.style.marginTop = "4px";
+      feed.appendChild(img);
+      feed.scrollTop = feed.scrollHeight;
+    }
+    if (m.tool === "find_text_on_screen" && m.data && m.data.best) {
+      addFeed(`🎯 found "${m.data.best.word}" @ (${m.data.best.x}, ${m.data.best.y})`, "dex-feed-ok");
+    }
     if (m.tool === "download_file" && m.data) {
       const d = m.data;
       addFeed(`⬇ downloaded ${d.filename || ""} (${d.size_mb || 0} MB) · Defender: ${d.defender || "?"} · safe=${d.safe}`, d.safe ? "dex-feed-ok" : "dex-feed-err");
     } else if (m.dry_run) {
       addFeed("↻ dry-run ok (not executed)", "dex-feed-dry");
-    } else if (m.tool === "list_commands" && m.data && m.data.count) {
-      addFeed(`✓ ${m.data.count} commands loaded (~${est} tok)`, "dex-feed-ok");
+    } else if (m.tool === "list_commands" && m.data) {
+      addFeed("✓ command index loaded (~" + est + " tok)", "dex-feed-ok");
     } else {
       addFeed(`✓ result ok (~${est} tok)`, "dex-feed-ok");
     }
@@ -500,16 +508,14 @@ window.DEX.initBridge = function () {
     }
 
     if (m.tool === "list_commands" && m.data) {
-      const total = m.data.total_commands || (m.data.count || 0);
+      const total = m.data.total_commands || m.data.count || 0;
       const cats = m.data.categories || {};
       const coreTools = m.data.core_tools || m.data.commands || [];
       const catLines = Object.entries(cats).map(([k, v]) => `- ${k}: ${v} commands`).join("\n");
       const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
-      addFeed(`✓ ${total} commands in ${Object.keys(cats).length} categories loaded (~${est} tok)`, "dex-feed-ok");
-
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.8.0 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.8.3 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",
@@ -519,21 +525,21 @@ window.DEX.initBridge = function () {
         coreSummary,
         "",
         "HOW TO DISCOVER MORE:",
-        "- list_commands {\"category\":\"apps\"}  -> list all app commands",
-        "- list_commands {\"query\":\"gpu\"}      -> search all 3000+ commands",
+        '- list_commands {"category":"apps"}  -> list all app commands',
+        '- list_commands {"query":"gpu"}      -> search all commands',
         "- list_commands {}                      -> this index again",
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
         "- Before web downloads: check_url_safety, then download_file.",
+        "- For UI automation: never click blind. Use find_text_on_screen {\"text\":\"...\"} -> get (x,y), or click_text {\"text\":\"...\"}, or capture_screen_vision {} for screenshot.",
         "- Reply with ONE dex JSON block to run a tool:",
-        "- Wait for [DEX RESULT]. Max 15 calls per request.",
+        '{"tool":"<name>","args":{...},"reason":"<short why>"}',
+        "- Wait for [DEX RESULT].",
         "- For write_file longer than ~3000 chars, split into chunks with append=true.",
         "",
         `Reply now exactly: 'Connected to Dex Agent. I can see ${total} commands in ${Object.keys(cats).length} categories. I'm ready to work on your computer — what do you want me to do?'`
       ].join("\n");
-
-      refresh();
       stagePrompt(msg);
       return;
     }
@@ -574,7 +580,7 @@ window.DEX.initBridge = function () {
         if (!sent.has(badKey)) {
           sent.add(badKey);
           addFeed("⚠ malformed dex JSON — asking AI to resend", "dex-feed-err");
-          stagePrompt('[DEX RESULT] {"ok":false,"error":"bad_json","message":"Your last dex block was invalid JSON (long script). Resend valid single-line JSON with escaped quotes/newlines."}');
+          stagePrompt('[DEX RESULT] {"ok":false,"error":"bad_json","message":"Your last dex block was invalid JSON. Resend valid single-line JSON with escaped quotes/newlines."}');
         }
       }
     }

@@ -1,5 +1,5 @@
 @echo off
-title Dex Agent v0.8.0 - live log
+title Dex Agent v0.8.3 - live log
 cd /d "%~dp0"
 set PYTHONUNBUFFERED=1
 if not exist daemon\main.py (
