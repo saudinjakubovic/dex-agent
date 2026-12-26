@@ -1,1 +1,1 @@
-window.DEX && window.DEX.initBridge("Gemini");
+window.DEX && window.DEX.initBridge();

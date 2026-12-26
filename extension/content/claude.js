@@ -1,1 +1,1 @@
-window.DEX && window.DEX.initBridge("Claude");
+window.DEX && window.DEX.initBridge();

@@ -1,1 +1,1 @@
-window.DEX && window.DEX.initBridge("DeepSeek");
+window.DEX && window.DEX.initBridge();

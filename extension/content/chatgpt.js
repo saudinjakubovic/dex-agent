@@ -1,1 +1,1 @@
-window.DEX && window.DEX.initBridge("ChatGPT");
+window.DEX && window.DEX.initBridge();

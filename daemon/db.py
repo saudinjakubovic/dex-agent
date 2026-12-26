@@ -1,11 +1,72 @@
-import sqlite3, time
+"""Dex Agent v0.2.8 - SQLite action log (auto-migrates old schema)."""
+import sqlite3
+import time
+from pathlib import Path
 from config import CONFIG
-SCHEMA = "CREATE TABLE IF NOT EXISTS actions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, tool TEXT, args TEXT, ok INTEGER, dry_run INTEGER, error TEXT, result TEXT, duration_ms INTEGER);"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL NOT NULL,
+    tool TEXT NOT NULL,
+    args TEXT,
+    ok INTEGER NOT NULL,
+    dry_run INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    result TEXT,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    reversible INTEGER NOT NULL DEFAULT 0,
+    undone INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
 class DB:
-    def __init__(self):
-        self.conn = sqlite3.connect(CONFIG.db_path, check_same_thread=False)
-        self.conn.executescript(SCHEMA); self.conn.commit()
-    def log(self, tool, args, ok, dry_run, error=None, result=None, duration_ms=0):
-        c = self.conn.execute("INSERT INTO actions (ts,tool,args,ok,dry_run,error,result,duration_ms) VALUES (?,?,?,?,?,?,?,?)",
-                              (time.time(), tool, str(args), int(ok), int(dry_run), error, str(result), int(duration_ms)))
-        self.conn.commit(); return c.lastrowid
+    def __init__(self, path=None):
+        self.path = path or CONFIG.db_path
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        self.conn.executescript(SCHEMA)
+
+        # auto-migrate old v0.1 table if missing columns
+        try:
+            cols = {row[1] for row in self.conn.execute("PRAGMA table_info(actions)").fetchall()}
+            if "duration_ms" not in cols:
+                self.conn.execute("ALTER TABLE actions ADD COLUMN duration_ms INTEGER NOT NULL DEFAULT 0")
+            if "reversible" not in cols:
+                self.conn.execute("ALTER TABLE actions ADD COLUMN reversible INTEGER NOT NULL DEFAULT 0")
+            if "undone" not in cols:
+                self.conn.execute("ALTER TABLE actions ADD COLUMN undone INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            # if old table is too broken, recreate it
+            self.conn.executescript("DROP TABLE IF EXISTS actions;" + SCHEMA)
+
+        self.conn.commit()
+
+    def log(self, tool, args, ok, dry_run, error=None, result=None, duration_ms=0, reversible=False):
+        try:
+            cur = self.conn.execute(
+                "INSERT INTO actions (ts, tool, args, ok, dry_run, error, result, duration_ms, reversible) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    time.time(),
+                    tool,
+                    str(args),
+                    1 if ok else 0,
+                    1 if dry_run else 0,
+                    error,
+                    str(result)[:4000],
+                    int(duration_ms),
+                    1 if reversible else 0,
+                ),
+            )
+            self.conn.commit()
+            return cur.lastrowid
+        except Exception:
+            return 0
+
+    def get(self, log_id):
+        try:
+            return self.conn.execute("SELECT * FROM actions WHERE id = ?", (log_id,)).fetchone()
+        except Exception:
+            return None
