@@ -1,4 +1,4 @@
-"""Dex Agent v0.6.0 - fast daemon with plugin hot-reload + arg sanitizer."""
+"""Dex Agent v0.6.1 - fast daemon with plugin hot-reload + arg sanitizer + approval."""
 import asyncio
 import inspect
 import json
@@ -44,11 +44,9 @@ def sanitize_args(fn, args):
         return {}
     if "args" in args and isinstance(args["args"], dict) and len(args) <= 2:
         args = args["args"]
-
     sig = inspect.signature(fn)
     valid = set(sig.parameters.keys())
     accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-
     clean = {}
     for k, v in args.items():
         if k in valid:
@@ -128,8 +126,19 @@ async def run_tool(ws, msg):
         return
 
     args = sanitize_args(t["fn"], raw_args)
+
+    # If destructive and not approved yet -> ask YES/NO unless caller explicitly asked dry_run=True
     if t["destructive"] and not dry and not approved:
-        dry = True
+        log(f"-> NEEDS APPROVAL for {name}", Y)
+        d = DBI.log(name, args, False, False, error="needs_approval", result={"action": name, "args": args})
+        await ws.send(safe_json({
+            "type": "tool_result", "id": tid, "tool": name, "ok": False,
+            "needs_approval": True,
+            "reason": f"Destructive tool '{name}' needs your approval",
+            "cmd": json.dumps(args)[:300],
+            "log_id": d,
+        }))
+        return
 
     t0 = time.time()
     try:
@@ -162,7 +171,7 @@ async def run_tool(ws, msg):
 
 
 async def main():
-    names = registry.load_all()
+    registry.load_all()
     pl = plugins.load_plugins()
     plugins.start_watcher()
     names = registry.list_names()

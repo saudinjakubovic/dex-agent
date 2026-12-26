@@ -1,4 +1,4 @@
-// Dex Agent v0.6.0 - fast deck + auto-loop + reload plugins + approvals
+// Dex Agent v0.6.1 - multi-block queue + dry-run display + approvals + fast auto-loop
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -35,6 +35,7 @@ window.DEX.initBridge = function () {
   let ws = null, agentMode = false, autoSend = true, busy = false;
   let callsThisTurn = 0, busyTimer = null, lastCommandPrompt = "";
   let lastToolPayload = null, pendingApproval = null;
+  const toolQueue = [];
   const sent = new Set();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
@@ -44,7 +45,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.6</span>
+        <span>DEX AGENT v0.6.1</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -257,7 +258,7 @@ window.DEX.initBridge = function () {
         pendingEl.style.display = "none";
         sendBtn.style.background = "#3b3b52"; sendBtn.style.color = "#ffb86c";
         addFeed(ok ? "📨 auto-sent" : "auto-send failed — press 📨", ok ? "dex-feed-ok" : "dex-feed-err");
-      }, 250);
+      }, 200);
       return;
     }
     pendingEl.style.display = "block";
@@ -327,7 +328,7 @@ window.DEX.initBridge = function () {
     btn.className = "dex-btn " + (agentMode ? "stop" : "primary");
     addFeed(agentMode ? "Agent Mode ON" : "Agent Mode OFF", "dex-feed-ok");
     if (agentMode) {
-      callsThisTurn = 0; sent.clear();
+      callsThisTurn = 0; sent.clear(); toolQueue.length = 0;
       if (!ws || ws.readyState !== 1) { addFeed("ws not ready", "dex-feed-err"); stagePrompt(defaultContract()); return; }
       const token = getTok();
       if (!token) { addFeed("no token", "dex-feed-err"); stagePrompt(defaultContract()); return; }
@@ -354,6 +355,16 @@ window.DEX.initBridge = function () {
     let h = 0;
     for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
     return String(h);
+  }
+
+  function drainQueue() {
+    if (busy || !agentMode || !ws || ws.readyState !== 1) return;
+    if (toolQueue.length === 0) return;
+    if (callsThisTurn >= 15) { addFeed("max 15 calls reached", "dex-feed-err"); return; }
+    const next = toolQueue.shift();
+    busy = true;
+    callsThisTurn += 1;
+    sendTool(next);
   }
 
   function sendTool(obj) {
@@ -393,12 +404,27 @@ window.DEX.initBridge = function () {
       stats.blocked += 1;
       addFeed(`✗ ${m.error || (m.data && m.data.error) || "blocked"}`, "dex-feed-err");
       refresh();
+      if (toolQueue.length > 0) { drainQueue(); return; }
       stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nIf failed, fix args or use launch_app/open_folder. Do NOT web search.`);
       return;
     }
 
-    if (m.tool === "list_commands" && m.data && m.data.count) {
+    if (m.dry_run) {
+      addFeed("↻ dry-run ok (not executed)", "dex-feed-dry");
+    } else if (m.tool === "list_commands" && m.data && m.data.count) {
       addFeed(`✓ ${m.data.count} commands loaded (~${est} tok)`, "dex-feed-ok");
+    } else {
+      addFeed(`✓ result ok (~${est} tok)`, "dex-feed-ok");
+    }
+
+    refresh();
+
+    if (toolQueue.length > 0) {
+      drainQueue();
+      return;
+    }
+
+    if (m.tool === "list_commands" && m.data && m.data.count) {
       const cmds = m.data.commands || [];
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
       const msg = [
@@ -417,17 +443,17 @@ window.DEX.initBridge = function () {
         "",
         `Reply now exactly: 'Connected to Dex Agent. I can see ${cmds.length} commands. I'm ready to work on your computer — what do you want me to do?'`
       ].join("\n");
-      refresh(); stagePrompt(msg); return;
+      stagePrompt(msg);
+      return;
     }
 
-    addFeed(`✓ result ok (~${est} tok)`, "dex-feed-ok");
-    refresh();
     stagePrompt(`[DEX RESULT] ${JSON.stringify(m)}\nContinue with Dex tools only. Do NOT web search.`);
   }
 
   new MutationObserver(() => {
-    if (!agentMode || busy || !ws || ws.readyState !== 1 || callsThisTurn >= 15) return;
+    if (!agentMode || !ws || ws.readyState !== 1) return;
     if (!getTok()) return;
+
     for (const el of document.querySelectorAll("pre code, pre, code")) {
       const txt = (el.innerText || el.textContent || "").trim();
       if (!txt || !txt.includes('"tool"') || txt.length > 500) continue;
@@ -437,11 +463,11 @@ window.DEX.initBridge = function () {
         if (obj && obj.tool) {
           const h = hash(clean);
           if (sent.has(h)) continue;
-          sent.add(h); busy = true; callsThisTurn += 1;
-          sendTool(obj);
-          return;
+          sent.add(h);
+          toolQueue.push(obj);
         }
       } catch (e) {}
     }
+    drainQueue();
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 };

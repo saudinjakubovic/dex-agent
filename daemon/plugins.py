@@ -1,4 +1,4 @@
-"""Dex Agent v0.6.0 - live plugin loader. Drop .py in /plugins and it loads."""
+"""Dex Agent v0.6.1 - live plugin loader."""
 import importlib.util
 import sys
 import time
@@ -9,13 +9,11 @@ import registry
 ROOT = Path(__file__).resolve().parent.parent
 PLUGINS_DIR = ROOT / "plugins"
 PLUGINS_DIR.mkdir(parents=True, exist_ok=True)
-
 _loaded = {}
 
 
 def load_plugins(verbose=True):
-    loaded_names = []
-    errors = []
+    loaded_names, errors = [], []
     for py in sorted(PLUGINS_DIR.glob("*.py")):
         if py.name.startswith("_"):
             continue
@@ -47,12 +45,10 @@ def start_watcher(interval=2.0):
                 for py in PLUGINS_DIR.glob("*.py"):
                     if py.name.startswith("_"):
                         continue
-                    mtime = py.stat().st_mtime
-                    if _loaded.get(py.name) != mtime:
+                    if _loaded.get(py.name) != py.stat().st_mtime:
                         load_plugins()
                         break
             except Exception:
                 pass
 
-    t = threading.Thread(target=_loop, daemon=True)
-    t.start()
+    threading.Thread(target=_loop, daemon=True).start()
