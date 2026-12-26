@@ -1,9 +1,8 @@
-"""Dex Agent v0.4.2 - real PC app/game finder (word + alias matching, multi-drive)."""
+"""Dex Agent v0.5.0 - smart app/game locator + launcher."""
 import os
 import re
-import string
-import subprocess
 import time
+import subprocess
 import webbrowser
 from pathlib import Path
 from registry import tool
@@ -146,24 +145,18 @@ def _steam_games():
     return games
 
 
-def _scan_drives(raw, max_seconds=20):
+def _scan_drives(raw, max_seconds=15):
     queries = _expand_queries(raw)
-    drives = []
-    for letter in string.ascii_uppercase:
-        d = Path(f"{letter}:\\")
-        if d.exists():
-            drives.append(d)
-
-    # search user folders first (fast), then other drives
     priority = [
         Path(os.path.expandvars(r"%USERPROFILE%\Desktop")),
         Path(os.path.expandvars(r"%USERPROFILE%\Documents")),
         Path(os.path.expandvars(r"%USERPROFILE%\Downloads")),
-        Path(os.path.expandvars(r"%USERPROFILE%\Games")),
     ]
     roots = [p for p in priority if p.exists()]
-    for d in drives:
-        roots.append(d)
+    for letter in "CDEFG":
+        d = Path(f"{letter}:\\")
+        if d.exists():
+            roots.append(d)
 
     t0 = time.time()
     for root in roots:
@@ -171,20 +164,14 @@ def _scan_drives(raw, max_seconds=20):
             if time.time() - t0 > max_seconds:
                 return None, None
             dp = Path(dirpath)
-            dirnames[:] = [
-                d for d in dirnames
-                if d.lower() not in SKIP_NAMES and not any(ch in d for ch in ("$", "."))
-            ]
-            # folder match
-            if any(_score(q, dp.name) >= 2 for q in queries) and dp != root:
+            dirnames[:] = [d for d in dirnames if d.lower() not in SKIP_NAMES and not any(c in d for c in ("$", "."))]
+            if dp != root and any(_score(q, dp.name) >= 2 for q in queries):
                 exe = _find_exe_in(dp)
                 if exe:
                     return str(exe), str(dp)
-            # file match
             for f in filenames:
-                if f.lower().endswith((".exe", ".bat", ".cmd", ".lnk")):
-                    if any(_score(q, f) >= 2 for q in queries):
-                        return str(dp / f), dirpath
+                if f.lower().endswith((".exe", ".bat", ".cmd", ".lnk")) and any(_score(q, f) >= 2 for q in queries):
+                    return str(dp / f), dirpath
     return None, None
 
 
@@ -192,7 +179,6 @@ def find_app(name=None, query=None, app=None, title=None):
     raw = (name or query or app or title or "").strip()
     if not raw:
         return {"found": False, "error": "empty name"}
-
     if os.path.isfile(raw):
         return {"found": True, "type": "file", "name": Path(raw).name, "path": raw}
     if os.path.isdir(raw):
@@ -201,17 +187,14 @@ def find_app(name=None, query=None, app=None, title=None):
             return {"found": True, "type": "file", "name": exe.name, "path": str(exe)}
         return {"found": False, "name": raw, "error": "folder has no exe"}
 
-    # 1. Start Menu
     lnk = _search_start_menu(raw)
     if lnk:
         return {"found": True, "type": "start_menu", "name": lnk.stem, "path": str(lnk)}
 
-    # 2. Steam
     for g in _steam_games():
         if any(_score(q, g["name"]) >= 2 for q in _expand_queries(raw)):
             return {"found": True, "type": "steam", "name": g["name"], "appid": g["appid"], "dir": g["dir"]}
 
-    # 3. Registry App Paths
     try:
         import winreg
         for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
@@ -233,15 +216,13 @@ def find_app(name=None, query=None, app=None, title=None):
     except Exception:
         pass
 
-    # 4. Drive / folder scan (handles cracked games like GTA San Andreas in Documents)
     exe, folder = _scan_drives(raw)
     if exe:
         return {"found": True, "type": "folder_scan", "name": raw, "path": exe, "dir": folder}
-
     return {"found": False, "name": raw}
 
 
-@tool("find_app", "Find where an app or game is installed (searches Start Menu, Steam, Registry, all drives)", {"name": "string"}, category="apps")
+@tool("find_app", "Find where an app or game is installed", {"name": "string"}, category="apps")
 def find_app_tool(name=None, query=None, app=None, title=None):
     return find_app(name, query, app, title)
 
@@ -254,17 +235,21 @@ def launch_app(name=None, query=None, app=None, path=None, title=None):
 
     if os.path.isfile(raw):
         try:
-            subprocess.Popen([raw], cwd=str(Path(raw).parent))
-            return {"ok": True, "launched": raw, "via": "direct_exe"}
-        except Exception as e:
-            return {"ok": False, "error": str(e)}
+            os.startfile(raw)
+            return {"ok": True, "launched": raw, "via": "startfile_exe"}
+        except Exception:
+            try:
+                subprocess.Popen([raw], cwd=str(Path(raw).parent))
+                return {"ok": True, "launched": raw, "via": "popen_exe"}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
 
     if os.path.isdir(raw):
         exe = _find_exe_in(Path(raw))
         if exe:
             try:
-                subprocess.Popen([str(exe)], cwd=str(exe.parent))
-                return {"ok": True, "launched": str(exe), "via": "direct_folder_exe"}
+                os.startfile(str(exe))
+                return {"ok": True, "launched": str(exe), "via": "startfile_folder_exe"}
             except Exception as e:
                 return {"ok": False, "error": str(e)}
         return {"ok": False, "error": "no exe in folder"}
@@ -281,8 +266,8 @@ def launch_app(name=None, query=None, app=None, path=None, title=None):
             os.startfile(res["path"])
             return {"ok": True, "launched": res["name"], "via": "start_menu", "path": res["path"]}
         if res["type"] in ("registry", "folder_scan", "file"):
-            subprocess.Popen([res["path"]], cwd=str(Path(res["path"]).parent))
-            return {"ok": True, "launched": res["name"], "via": res["type"], "path": res["path"]}
+            os.startfile(res["path"])
+            return {"ok": True, "launched": res["name"], "via": res["type"] + "_startfile", "path": res["path"]}
         return {"ok": False, "error": "unknown launch type"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -300,23 +285,19 @@ def launch_steam_game(appid_or_name=None, name=None, query=None, app=None):
         if any(_score(q, g["name"]) >= 2 for q in _expand_queries(raw)):
             os.startfile(f"steam://rungameid/{g['appid']}")
             return {"ok": True, "launched": g["name"], "appid": g["appid"], "via": "steam"}
-    res = find_app(raw)
-    if res.get("found") and res.get("type") == "steam":
-        os.startfile(f"steam://rungameid/{res['appid']}")
-        return {"ok": True, "launched": res["name"], "appid": res["appid"], "via": "steam"}
     return {"ok": False, "error": f"Steam game '{raw}' not found"}
 
 
 @tool("open_url", "Open URL in default browser", {"url": "string"}, category="apps")
 def open_url(url):
     webbrowser.open(url)
-    return {"opened": url}
+    return {"ok": True, "opened": url}
 
 
 @tool("open_folder", "Open folder in Explorer", {"path": "string"}, category="apps")
 def open_folder(path):
     os.startfile(path)
-    return {"opened": path}
+    return {"ok": True, "opened": path}
 
 
 @tool("list_apps", "List installed apps from Start Menu", {}, category="apps")
@@ -340,7 +321,7 @@ def uninstall_app(name=None, app=None, dry_run=True):
     if dry_run:
         return {"dry_run": True, "would_uninstall": target}
     r = subprocess.run(f'winget uninstall "{target}" --silent', shell=True, capture_output=True, text=True, timeout=120)
-    return {"exit": r.returncode, "stdout": r.stdout[:2000], "stderr": r.stderr[:1000]}
+    return {"ok": True, "exit": r.returncode, "stdout": r.stdout[:2000], "stderr": r.stderr[:1000]}
 
 
 @tool("media_control", "Media keys: play|pause|next|prev|mute|vol_up|vol_down", {"action": "string"}, category="media")
@@ -348,9 +329,9 @@ def media_control(action):
     key_map = {"play": "0xB3", "pause": "0xB3", "next": "0xB0", "prev": "0xB1", "mute": "0xAD", "vol_up": "0xAF", "vol_down": "0xAE"}
     vk = key_map.get(action)
     if not vk:
-        return {"error": f"unknown media action: {action}"}
+        return {"ok": False, "error": f"unknown media action: {action}"}
     subprocess.run(["powershell", "-NoProfile", "-Command", f"$w=New-Object -ComObject WScript.Shell; $w.SendKeys([char]{int(vk,16)})"], timeout=10)
-    return {"action": action, "sent": True}
+    return {"ok": True, "action": action, "sent": True}
 
 
 @tool("notify", "Show a Windows toast notification", {"title": "string", "body": "string"}, category="sys")
@@ -363,4 +344,4 @@ def notify(title="Dex Agent", body=""):
         "Start-Sleep -Seconds 5; $n.Dispose()"
     )
     subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
-    return {"notified": title}
+    return {"ok": True, "notified": title}

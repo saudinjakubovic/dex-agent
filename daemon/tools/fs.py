@@ -1,9 +1,5 @@
-"""Dex Agent v0.4.2 - filesystem tools (guarded, smart find_file)."""
-import os
-import shutil
-import string
-import time
-import zipfile
+"""Dex Agent v0.5.0 - filesystem tools."""
+import os, shutil, time, zipfile
 from pathlib import Path
 from guard import guard_path, is_system_path
 from registry import tool
@@ -11,7 +7,7 @@ from registry import tool
 SKIP = {"windows", "system32", "syswow64", "winsxs", "$recycle.bin", "programdata", "node_modules", ".git", "appdata"}
 
 
-def _find_file_scan(pat, base, max_seconds=20):
+def _find_file_scan(pat, base, max_seconds=15):
     pat_clean = (pat or "*").lower().replace("*", "")
     hits = []
     t0 = time.time()
@@ -101,20 +97,6 @@ def unzip_file(zip_path, dest=None):
     dest_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as zf: zf.extractall(dest_dir)
     return {"ok": True, "extracted_to": str(dest_dir)}
-
-
-@tool("scan_junk", "Scan temp/cache junk", {"paths": "array?"}, category="clean")
-def scan_junk(paths=None):
-    candidates = paths or [os.path.expandvars(r"%TEMP%"), os.path.expandvars(r"%LOCALAPPDATA%\Temp")]
-    total = items = 0
-    for c in candidates:
-        p = Path(c)
-        if not p.exists(): continue
-        for root, _, files in os.walk(p):
-            for f in files:
-                try: total += (Path(root)/f).stat().st_size; items += 1
-                except Exception: pass
-    return {"junk_bytes": total, "junk_mb": round(total/1048576, 1), "items": items}
 
 
 @tool("disk_report", "Per-folder size breakdown", {}, category="clean")
