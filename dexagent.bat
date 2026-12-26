@@ -1,11 +1,11 @@
 @echo off
-title Dex Agent v0.9.1 - live log
+title Dex Agent v0.9.9 - live log
 cd /d "%~dp0"
 set PYTHONUNBUFFERED=1
 cls
 echo.
 echo  ============================================================
-echo    DEX AGENT v0.9.1  -  LOCAL PC AGENT
+echo    DEX AGENT v0.9.9  -  LOCAL PC AGENT
 echo    Token auto-copies to clipboard on start.
 echo    7 AI hosts: DeepSeek, ChatGPT, Claude, Gemini, Grok,
 echo                Perplexity, Copilot.
