@@ -15,7 +15,7 @@ from db import DB
 C = config.CONFIG
 DBI = DB()
 POOL = ThreadPoolExecutor(max_workers=8)
-VERSION = "0.8.8"
+VERSION = "0.8.9"
 
 G, R, Y, B, CYN, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[96m", "\033[0m"
 
@@ -221,6 +221,13 @@ async def main():
     pl = plugins.load_plugins()
     plugins.start_watcher()
     names = registry.list_names()
+    # auto-copy token to Windows clipboard for convenience
+    try:
+        import subprocess
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", f"Set-Clipboard -Value '{C.token}'"], timeout=8)
+        log("token auto-copied to clipboard", G)
+    except Exception:
+        pass
     big_token_banner(C.token, len(names), len(pl.get("loaded", [])))
     log(f"tools loaded ({len(names)}): {', '.join(names[:60])}{' ...' if len(names) > 60 else ''}")
     if pl.get("loaded"):

@@ -37,6 +37,10 @@ const META = {
   uia_click:["🪟","vision",40], click_safe:["🛡️","vision",50],
   ocr_crop:["🔍","vision",120], find_button_by_color:["🎨","vision",100],
   hover_scan_grid:["🖱️","vision",150],
+  wait_for_file:["⏳","sys",30], wait_for_process:["⏳","sys",30], wait_for_download:["⏳","sys",60],
+  agent_health:["❤️","core",40], clipboard_history:["📋","sys",40], open_chat_url:["🌐","apps",20],
+  speak:["🔊","sys",30], screen_record_start:["🎥","vision",60], screen_record_stop:["🎥","vision",30],
+
 };
 
 window.DEX.initBridge = function () {
@@ -73,7 +77,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.8.8</span>
+        <span>DEX AGENT v0.8.9</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -272,7 +276,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.8.8]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.8.9]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -586,7 +590,7 @@ window.DEX.initBridge = function () {
       const coreSummary = coreTools.slice(0, 40).map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
 
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.8.8 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.8.9 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${total} commands registered across categories.`,
         "",
         "CATEGORY INDEX:",
