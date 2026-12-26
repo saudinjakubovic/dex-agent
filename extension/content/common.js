@@ -1,4 +1,4 @@
-// Dex Agent v0.6.3 - multi-block queue + ALWAYS approval in this chat + dry-run + approvals
+// Dex Agent v0.7.0 - 60+ commands, safe download, Defender verdict, ALWAYS approval
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -19,6 +19,14 @@ const META = {
   uninstall_app:["🗑️","apps",40], media_control:["🎵","media",20],
   open_in_vscode:["🧩","dev",20], git_status:["🌿","dev",60], git_commit:["✅","dev",50],
   git_push:["⬆️","dev",50], deploy_vercel:["▲","dev",80], hello_plugin:["👋","plugin",20],
+  web_search:["🌐","web",80], check_url_safety:["🔍","web",50], download_file:["⬇️","web",120],
+  list_windows:["🪟","sys",70], focus_window:["🪟","sys",20], set_volume:["🔊","media",20],
+  mute_toggle:["🔇","media",20], lock_pc:["🔒","sys",10], sleep_pc:["💤","sys",10],
+  list_services:["⚙️","sys",100], restart_service:["⚙️","sys",30], wifi_info:["📶","sys",80],
+  disk_health:["💽","sys",80], recycle_bin_size:["🗑️","clean",30], empty_recycle_bin:["🗑️","clean",30],
+  list_env_vars:["🌿","sys",120], recent_files:["🕒","fs",90], add_startup:["🚀","sys",30],
+  remove_startup:["🚀","sys",30], file_hash:["🔐","fs",40], ping_host:["📡","sys",40],
+  port_check:["🔌","sys",30], public_ip:["🌍","sys",20],
 };
 
 window.DEX.initBridge = function () {
@@ -39,17 +47,13 @@ window.DEX.initBridge = function () {
   const sent = new Set();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
-  // ALWAYS approved tools for this chat/tab
   const alwaysApproved = new Set();
   try {
     const saved = sessionStorage.getItem("dex_always_" + site);
     if (saved) JSON.parse(saved).forEach((t) => alwaysApproved.add(t));
   } catch (e) {}
-
   function saveAlways() {
-    try {
-      sessionStorage.setItem("dex_always_" + site, JSON.stringify([...alwaysApproved]));
-    } catch (e) {}
+    try { sessionStorage.setItem("dex_always_" + site, JSON.stringify([...alwaysApproved])); } catch (e) {}
   }
 
   const deck = document.createElement("div");
@@ -58,7 +62,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.6.3</span>
+        <span>DEX AGENT v0.7.0</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -100,6 +104,8 @@ window.DEX.initBridge = function () {
         <button data-p="show disk report of my user folder">💾 Disk Report</button>
         <button data-p="open GTA San Andreas">🎮 Open GTA</button>
         <button data-p="system info">🖥️ System Info</button>
+        <button data-p="search the web for a safe download of rzl trainer for gta san andreas, check url safety, download to quarantine and scan with defender">⬇ Safe Download</button>
+        <button data-p="check what windows are open">🪟 Windows</button>
       </div>
       <div id="dex-feed"></div>
     </div>`;
@@ -253,7 +259,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.6]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.7]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -446,7 +452,10 @@ window.DEX.initBridge = function () {
       return;
     }
 
-    if (m.dry_run) {
+    if (m.tool === "download_file" && m.data) {
+      const d = m.data;
+      addFeed(`⬇ downloaded ${d.filename || ""} (${d.size_mb || 0} MB) · Defender: ${d.defender || "?"} · safe=${d.safe}`, d.safe ? "dex-feed-ok" : "dex-feed-err");
+    } else if (m.dry_run) {
       addFeed("↻ dry-run ok (not executed)", "dex-feed-dry");
     } else if (m.tool === "list_commands" && m.data && m.data.count) {
       addFeed(`✓ ${m.data.count} commands loaded (~${est} tok)`, "dex-feed-ok");
@@ -465,12 +474,13 @@ window.DEX.initBridge = function () {
       const cmds = m.data.commands || [];
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.6 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.7 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
         summary,
         "",
         "RULES:",
         "- You HAVE Dex Agent. Do NOT say you have no access.",
+        "- Before downloading anything from the web, call check_url_safety, then download_file (it quarantines + hashes + runs Windows Defender).",
         "- Do NOT web search unless asked.",
         "- Reply with ONE ```dex block to run a tool:",
         "```dex",
