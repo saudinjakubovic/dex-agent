@@ -1,4 +1,4 @@
-// Dex Agent v0.6.1 - multi-block queue + dry-run display + approvals + fast auto-loop
+// Dex Agent v0.6.3 - multi-block queue + ALWAYS approval in this chat + dry-run + approvals
 window.DEX = window.DEX || {};
 const DEX_URL = "ws://127.0.0.1:8765";
 
@@ -39,13 +39,26 @@ window.DEX.initBridge = function () {
   const sent = new Set();
   const stats = { cmds: 0, tokens: 0, blocked: 0 };
 
+  // ALWAYS approved tools for this chat/tab
+  const alwaysApproved = new Set();
+  try {
+    const saved = sessionStorage.getItem("dex_always_" + site);
+    if (saved) JSON.parse(saved).forEach((t) => alwaysApproved.add(t));
+  } catch (e) {}
+
+  function saveAlways() {
+    try {
+      sessionStorage.setItem("dex_always_" + site, JSON.stringify([...alwaysApproved]));
+    } catch (e) {}
+  }
+
   const deck = document.createElement("div");
   deck.id = "dex-deck";
   deck.innerHTML = `
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.6.1</span>
+        <span>DEX AGENT v0.6.3</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -70,6 +83,7 @@ window.DEX.initBridge = function () {
         <code id="dex-approval-cmd" style="display:block;background:#111;padding:4px;border-radius:4px;color:#9f9;word-break:break-all;margin-bottom:6px;"></code>
         <div style="display:flex;gap:6px;">
           <button id="dex-approve-yes" class="dex-btn" style="flex:1;background:#2ecc71;color:#06140c;border-color:#2ecc71;">✔ YES</button>
+          <button id="dex-approve-always" class="dex-btn" style="flex:1.3;background:#3498db;color:#fff;border-color:#3498db;">✔ ALWAYS</button>
           <button id="dex-approve-no" class="dex-btn" style="flex:1;background:#e74c3c;color:#fff;border-color:#e74c3c;">✘ NO</button>
         </div>
       </div>
@@ -95,7 +109,7 @@ window.DEX.initBridge = function () {
   const dot = $("dex-dot"), tokIn = $("dex-token"), btn = $("dex-start");
   const autoBtn = $("dex-auto"), reloadBtn = $("dex-reload"), sendBtn = $("dex-send"), copyBtn = $("dex-copy");
   const pendingEl = $("dex-pending"), approvalBox = $("dex-approval"), approvalReason = $("dex-approval-reason");
-  const approvalCmd = $("dex-approval-cmd"), yesBtn = $("dex-approve-yes"), noBtn = $("dex-approve-no");
+  const approvalCmd = $("dex-approval-cmd"), yesBtn = $("dex-approve-yes"), alwaysBtn = $("dex-approve-always"), noBtn = $("dex-approve-no");
   const hint = $("dex-hint"), feed = $("dex-feed");
 
   const hdr = $("dex-deck-header");
@@ -306,8 +320,24 @@ window.DEX.initBridge = function () {
     if (!pendingApproval) return;
     const m = pendingApproval;
     pendingApproval = null; approvalBox.style.display = "none"; busy = true;
-    addFeed("✔ approved — running...", "dex-feed-ok");
+    addFeed("✔ approved once — running...", "dex-feed-ok");
     const payload = lastToolPayload || { tool: m.tool, args: {} };
+    ws.send(JSON.stringify({
+      type: "approve", id: String(Date.now()), token: getTok(),
+      tool: payload.tool, args: payload.args || {},
+    }));
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
+  });
+
+  alwaysBtn.addEventListener("click", () => {
+    if (!pendingApproval) return;
+    const m = pendingApproval;
+    const payload = lastToolPayload || { tool: m.tool, args: {} };
+    alwaysApproved.add(payload.tool);
+    saveAlways();
+    pendingApproval = null; approvalBox.style.display = "none"; busy = true;
+    addFeed(`✔ ALWAYS approved ${payload.tool} in this chat`, "dex-feed-ok");
     ws.send(JSON.stringify({
       type: "approve", id: String(Date.now()), token: getTok(),
       tool: payload.tool, args: payload.args || {},
@@ -374,10 +404,17 @@ window.DEX.initBridge = function () {
     addFeed(`${meta[0]} -> ${obj.tool}`, "");
     if (!ws || ws.readyState !== 1) { addFeed("ws closed", "dex-feed-err"); busy = false; return; }
     lastToolPayload = { tool: obj.tool, args: obj.args || {} };
-    ws.send(JSON.stringify({
+
+    const payload = {
       type: "tool_call", id: String(Date.now()), token,
       tool: obj.tool, args: obj.args || {}, reason: obj.reason || "",
-    }));
+    };
+    if (alwaysApproved.has(obj.tool)) {
+      payload.approved = true;
+      addFeed(`✔ auto-approved (always) ${obj.tool}`, "dex-feed-dry");
+    }
+
+    ws.send(JSON.stringify(payload));
     if (busyTimer) clearTimeout(busyTimer);
     busyTimer = setTimeout(() => { busy = false; addFeed("timeout waiting result", "dex-feed-err"); }, 30000);
   }
