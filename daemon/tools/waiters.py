@@ -85,17 +85,17 @@ def agent_health():
         return {"ok": False, "error": str(e)}
 
 
+_CLIP_HIST = []
+
+
 @tool("clipboard_history", "Return last clipboard entries captured this session", {}, category="sys")
 def clipboard_history():
-    # simple: read current only; history session list stored in module global
     global _CLIP_HIST
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard"], capture_output=True, text=True, timeout=8)
         cur = r.stdout.rstrip()
     except Exception:
         cur = ""
-    if "_CLIP_HIST" not in globals():
-        _CLIP_HIST = []
     if cur and (not _CLIP_HIST or _CLIP_HIST[-1] != cur):
         _CLIP_HIST.append(cur)
         _CLIP_HIST = _CLIP_HIST[-20:]
@@ -119,7 +119,7 @@ def open_chat_url(site="deepseek"):
 @tool("speak", "Speak text aloud via Windows SAPI TTS", {"text": "string"}, category="sys")
 def speak(text):
     safe = (text or "").replace("'", "''")
-    ps = f"Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Speak('{safe}')"
+    ps = "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Speak('" + safe + "')"
     subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps])
     return {"ok": True, "spoken": text[:200]}
 
@@ -129,14 +129,9 @@ def screen_record_start(seconds=5, out=None):
     sec = int(seconds or 5)
     dest = Path(out) if out else Path(os.environ.get("USERPROFILE", ".")) / ".dex" / "screenshots" / f"rec_{int(time.time())}.mp4"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    ps = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        "$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "
-        f"$w=$b.Width; $h=$b.Height; "
-        f"Start-Process ffmpeg -ArgumentList '-y -f gdigrab -framerate 15 -i desktop -t {sec} "{dest}"' -WindowStyle Hidden"
-    )
+    cmd = f'-y -f gdigrab -framerate 15 -i desktop -t {sec} "{dest}"'
     try:
-        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], timeout=10)
+        subprocess.Popen(["ffmpeg"] + cmd.split(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {"ok": True, "recording_to": str(dest), "seconds": sec, "note": "ffmpeg must be installed"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
