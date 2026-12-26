@@ -27,6 +27,21 @@ const META = {
   list_env_vars:["🌿","sys",120], recent_files:["🕒","fs",90], add_startup:["🚀","sys",30],
   remove_startup:["🚀","sys",30], file_hash:["🔐","fs",40], ping_host:["📡","sys",40],
   port_check:["🔌","sys",30], public_ip:["🌍","sys",20],
+  netstat_ports:["🔌","net",80], arp_table:["📡","net",70], dns_lookup:["🌐","net",30],
+  traceroute:["🧭","net",80], download_speed:["⚡","net",40], who_is_on_wifi:["📶","net",90],
+  gpu_info:["🎮","sys",70], motherboard_info:["🧩","sys",60], installed_ram:["🧠","sys",70],
+  monitor_info:["🖥️","sys",60], time_zone:["🕒","sys",20], pc_uptime:["⏱️","sys",20],
+  windows_update_status:["🪟","sys",90], windows_version:["🪟","sys",40], event_log_errors:["⚠️","sys",120],
+  search_text_in_files:["🔍","fs",100], replace_text_in_file:["✏️","fs",60], head_file:["📄","fs",40],
+  tail_file:["📄","fs",40], count_lines:["🔢","fs",20], file_info:["📊","fs",30],
+  list_drives:["💽","sys",60], free_space_per_drive:["💽","sys",60], copy_path:["📋","fs",40],
+  move_path:["📦","fs",40], create_shortcut:["🔗","fs",30], open_with_default:["📂","apps",20],
+  get_screen_resolution:["🖥️","sys",10], mouse_move:["🖱️","ui",10], mouse_click:["🖱️","ui",10],
+  type_text:["⌨️","ui",20], send_keys:["⌨️","ui",20], minimize_all:["🪟","ui",10],
+  show_desktop:["🪟","ui",10], set_wallpaper:["🖼️","ui",20],
+  process_details:["🔎","sys",60], open_task_manager:["📊","sys",10],
+  open_device_manager:["🔧","sys",10], open_control_panel:["⚙️","sys",10], open_settings:["⚙️","sys",10],
+
 };
 
 window.DEX.initBridge = function () {
@@ -63,7 +78,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-dot" id="dex-dot"></span>
-        <span>DEX AGENT v0.7.2</span>
+        <span>DEX AGENT v0.7.3</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns"><button id="dex-min">—</button></div>
@@ -260,7 +275,7 @@ window.DEX.initBridge = function () {
 
   function defaultContract() {
     return [
-      "[SYSTEM BRIDGE: DEX AGENT v0.7.2]",
+      "[SYSTEM BRIDGE: DEX AGENT v0.7.3]",
       "A local Windows command runner is attached. You do NOT execute anything yourself.",
       "To call a tool, output ONE block:",
       "```dex",
@@ -488,7 +503,7 @@ window.DEX.initBridge = function () {
       const cmds = m.data.commands || [];
       const summary = cmds.map((c) => `- ${c.name}: ${c.description || ""}`).join("\n");
       const msg = [
-        "[SYSTEM BRIDGE: DEX AGENT v0.7.2 — CONNECTED]",
+        "[SYSTEM BRIDGE: DEX AGENT v0.7.3 — CONNECTED]",
         `Dex Agent local runner is LIVE on this Windows PC. ${cmds.length} commands available:`,
         summary,
         "",
