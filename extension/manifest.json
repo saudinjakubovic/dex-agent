@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Dex Agent",
-  "version": "1.0.2",
-  "description": "Give your AI hands. Local, visible, system-safe.",
+  "version": "1.1.0",
+  "description": "Dex Agent — give your AI hands on your Windows PC. Local, visible, system-safe.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": [
     "https://chat.deepseek.com/*",

@@ -10,12 +10,13 @@ import websockets
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config, guard, registry, plugins
+import dashboard
 from db import DB
 
 C = config.CONFIG
 DBI = DB()
 POOL = ThreadPoolExecutor(max_workers=8)
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 
 G, R, Y, B, CYN, X = "\033[92m", "\033[91m", "\033[93m", "\033[96m", "\033[96m", "\033[0m"
 
@@ -212,7 +213,7 @@ async def run_tool(ws, msg):
     await ws.send(safe_json({
         "type": "tool_result", "id": tid, "tool": name, "ok": ok,
         "dry_run": dry, "duration_ms": dur,
-        "data": res, "error": err, "log_id": d,
+        "data": res, "error": err, "hint": ("try another tool or fix args" if err else None), "log_id": d,
     }))
 
 
@@ -234,6 +235,7 @@ async def main():
         log(f"plugins loaded: {', '.join(pl['loaded'])}", Y)
     log(f"listening on ws://{C.host}:{C.port}")
     log("ready. waiting for extension...")
+    dashboard.start_dashboard("127.0.0.1", C.port + 1)
     async with websockets.serve(handle, C.host, C.port):
         await asyncio.Future()
 

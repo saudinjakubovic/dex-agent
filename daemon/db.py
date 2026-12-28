@@ -1,4 +1,4 @@
-"""Dex Agent v0.8.8 - SQLite log with auto-migration + export."""
+"""Dex Agent v1.1.0 - SQLite log with undo_data column + export."""
 import json
 import sqlite3
 import time
@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS actions (
     result TEXT,
     duration_ms INTEGER NOT NULL DEFAULT 0,
     reversible INTEGER NOT NULL DEFAULT 0,
-    undone INTEGER NOT NULL DEFAULT 0
+    undone INTEGER NOT NULL DEFAULT 0,
+    undo_data TEXT
 );
 """
 
@@ -32,20 +33,22 @@ class DB:
             cols = {row[1] for row in self.conn.execute("PRAGMA table_info(actions)").fetchall()}
             for col, typ in (("duration_ms", "INTEGER NOT NULL DEFAULT 0"),
                              ("reversible", "INTEGER NOT NULL DEFAULT 0"),
-                             ("undone", "INTEGER NOT NULL DEFAULT 0")):
+                             ("undone", "INTEGER NOT NULL DEFAULT 0"),
+                             ("undo_data", "TEXT")):
                 if col not in cols:
                     self.conn.execute(f"ALTER TABLE actions ADD COLUMN {col} {typ}")
         except Exception:
             self.conn.executescript("DROP TABLE IF EXISTS actions;" + SCHEMA)
         self.conn.commit()
 
-    def log(self, tool, args, ok, dry_run, error=None, result=None, duration_ms=0, reversible=False):
+    def log(self, tool, args, ok, dry_run, error=None, result=None, duration_ms=0, reversible=False, undo_data=None):
         try:
             cur = self.conn.execute(
-                "INSERT INTO actions (ts, tool, args, ok, dry_run, error, result, duration_ms, reversible) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO actions (ts, tool, args, ok, dry_run, error, result, duration_ms, reversible, undo_data) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (time.time(), tool, str(args), 1 if ok else 0, 1 if dry_run else 0,
-                 error, str(result)[:4000], int(duration_ms), 1 if reversible else 0),
+                 error, str(result)[:4000], int(duration_ms), 1 if reversible else 0,
+                 json.dumps(undo_data) if undo_data else None),
             )
             self.conn.commit()
             return cur.lastrowid
@@ -57,6 +60,23 @@ class DB:
             return self.conn.execute("SELECT * FROM actions WHERE id = ?", (log_id,)).fetchone()
         except Exception:
             return None
+
+    def last_reversible(self):
+        try:
+            row = self.conn.execute(
+                "SELECT id, tool, args, undo_data FROM actions WHERE reversible=1 AND undone=0 AND undo_data IS NOT NULL ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            return row
+        except Exception:
+            return None
+
+    def mark_undone(self, log_id):
+        try:
+            self.conn.execute("UPDATE actions SET undone = 1 WHERE id = ?", (log_id,))
+            self.conn.commit()
+            return True
+        except Exception:
+            return False
 
     def export_last(self, limit=200):
         cur = self.conn.execute(

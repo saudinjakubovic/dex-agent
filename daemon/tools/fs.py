@@ -33,8 +33,14 @@ def read_file(path):
 @tool("write_file", "Write a file", {"path": "string", "content": "string"}, destructive=True, category="fs")
 def write_file(path, content):
     guard_path(path, "write")
-    p = Path(path); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(content, encoding="utf-8")
-    return {"ok": True, "written": str(p), "bytes": len(content)}
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if p.exists():
+        from tools.undo import backup_file
+        backup = backup_file(p)
+    p.write_text(content, encoding="utf-8")
+    return {"ok": True, "written": str(p), "bytes": len(content), "backup": backup}
 
 
 @tool("list_dir", "List directory contents", {"path": "string"}, category="fs")
@@ -67,8 +73,9 @@ def delete_folder(path=None, folder=None, dry_run=True):
     if dry_run:
         size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() else p.stat().st_size
         return {"dry_run": True, "would_delete": str(p), "bytes": size}
-    shutil.rmtree(p) if p.is_dir() else p.unlink()
-    return {"ok": True, "deleted": str(p)}
+    from tools.undo import trash_path
+    trashed = trash_path(p)
+    return {"ok": True, "deleted": str(p), "trashed_to": trashed}
 
 
 @tool("find_file", "Find files by name pattern across PC", {"pattern": "string", "root": "string?"}, category="fs")

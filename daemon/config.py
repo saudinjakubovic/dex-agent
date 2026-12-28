@@ -1,4 +1,4 @@
-"""Dex Agent v0.8.8 - config loader, fresh token every start."""
+"""Dex Agent v1.1.0 - config loader with port from ini fallback."""
 import configparser
 import os
 import secrets
@@ -36,9 +36,12 @@ def _load():
         if section not in cp:
             cp[section] = {}
         for k, v in vals.items():
-            if k not in cp[section]:
+            if k not in cp[section] or not cp[section][k]:
                 cp[section][k] = v
     cp["daemon"]["token"] = secrets.token_hex(16)
+    env_port = os.environ.get("DEXAGENT_PORT")
+    if env_port:
+        cp["daemon"]["port"] = env_port
     with open(INI_PATH, "w", encoding="utf-8") as f:
         cp.write(f)
     return cp
