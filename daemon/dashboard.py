@@ -33,7 +33,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _origin_ok(self):
         o = self._origin()
-        return any(o.startswith(p) for p in ALLOWED_ORIGIN_PREFIXES)
+        if o and any(o.startswith(p) for p in ALLOWED_ORIGIN_PREFIXES):
+            return True
+        # Chrome MV3 service worker / content fetch may omit Origin and Referer
+        ref = self.headers.get("Referer") or ""
+        sfs = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        if not o and not ref and sfs in ("none", "same-origin", ""):
+            return True
+        return False
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -45,6 +52,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/handshake":
+            print(f"[DEX] /handshake Origin={self.headers.get('Origin')!r} Referer={self.headers.get('Referer')!r} SFS={self.headers.get('Sec-Fetch-Site')!r}", flush=True)
             if not self._origin_ok():
                 return _json(self, 403, {"error": "origin_not_allowed", "hint": "only browser extensions can call /handshake"})
             return _json(self, 200, {"ok": True, "port": CONFIG.port, "token": CONFIG.token, "version": VERSION})

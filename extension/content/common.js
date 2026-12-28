@@ -91,7 +91,7 @@ window.DEX.initBridge = function () {
     <div id="dex-deck-header">
       <div class="dex-title">
         <span class="dex-logo">⚒</span>
-        <span>DEX AGENT v1.1.0</span>
+        <span>DEX AGENT v1.1.4</span>
         <span class="dex-site">${site}</span>
       </div>
       <div class="dex-header-btns">
@@ -269,23 +269,34 @@ window.DEX.initBridge = function () {
     statusText.textContent = ok ? ("● Connected · port " + (port || daemonPort || "?")) : "○ Offline — run dexagent.bat";
   }
 
-  async function discoverDaemon() {
-    for (const port of [8765, 8766, 8767]) {
-      try {
-        const r = await fetch(`http://127.0.0.1:${port}/handshake`, { method: "GET" });
-        if (!r.ok) continue;
-        const data = await r.json();
-        if (data && data.token) {
-          token = data.token;
-          daemonPort = data.port || port;
+  function discoverDaemon() {
+    chrome.storage.local.get(["dex_port", "dex_token"], (r) => {
+      if (r.dex_port && r.dex_token) {
+        token = r.dex_token;
+        daemonPort = r.dex_port;
+        setOnline(true, daemonPort);
+        connectWS(daemonPort);
+      } else {
+        setOnline(false);
+      }
+    });
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes.dex_port || changes.dex_token) {
+      chrome.storage.local.get(["dex_port", "dex_token"], (r) => {
+        if (r.dex_port && r.dex_token) {
+          token = r.dex_token;
+          daemonPort = r.dex_port;
           setOnline(true, daemonPort);
           connectWS(daemonPort);
-          return;
+        } else {
+          setOnline(false);
         }
-      } catch (e) {}
+      });
     }
-    setOnline(false);
-  }
+  });
 
   function connectWS(port) {
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
@@ -307,7 +318,7 @@ window.DEX.initBridge = function () {
 
   setInterval(() => {
     if (!ws || ws.readyState !== 1) discoverDaemon();
-  }, 3000);
+  }, 2000);
   discoverDaemon();
 
   function editor() {
